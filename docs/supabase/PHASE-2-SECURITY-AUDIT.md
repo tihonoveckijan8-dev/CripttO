@@ -19,7 +19,7 @@ Repository: `tihonoveckijan8-dev/CripttO`
 
 Автосохранение выполняется раз в 10 секунд (`CONFIG.AUTOSAVE_INTERVAL_SEC`).
 
-Текущий локальный профиль/PIN — не серверная аутентификация. PIN хранится как `account.pinHash` внутри локального save и формируется через `Utils.checksum`; он не обеспечивает идентификацию пользователя или защиту облачных данных. В `createDefaultState` стартовый баланс равен 25 000, тогда как серверная `aurum_wallets` создаётся с 2 000. Это расхождение необходимо разрешить до включения синхронизации, иначе возможны расхождения UI и серверного баланса.
+Текущий локальный профиль/PIN — не серверная аутентификация. PIN хранится как `account.pinHash` внутри локального save и формируется через `Utils.checksum`; он не обеспечивает идентификацию пользователя или защиту облачных данных. В `createDefaultState` стартовый баланс равен 25 000, тогда как серверная `aurum_wallets` создаётся с 2 000. Это расхождение необходимо разрешить до включения синхронизации.
 
 ## 2. Экономическая модель клиента
 
@@ -51,21 +51,22 @@ RLS включён на существующих таблицах. Провер�
 ## 4. Найденные уязвимые RPC и выполненное исправление
 
 До исправления роли authenticated были доступны:
-1. `public.aurum_adjust_wallet(p_delta, p_reason, p_request_id)` — принимала произвольный положительный/отрицательный delta; private-реализация ограничивала размер и reason, но не происхождение награды. Это позволяло бы клиенту начислять себе средства.
+1. `public.aurum_adjust_wallet(p_delta, p_reason, p_request_id)` — принимала произвольный положительный/отрицательный delta; private-реализация ограничивала размер и reason, но не происхождение награды.
 2. `public.aurum_get_wallet(p_initial_cash)` — позволяла клиенту выбрать начальный баланс при первом создании кошелька.
 3. `public.aurum_import_legacy_positions(p_positions)` — принимала клиентский JSON с количествами активов; одноразовость не делает локальные данные достоверными.
 4. `public.aurum_tick_builtin_assets()` — позволяла авторизованным игрокам запускать рыночный tick.
 
-Миграция `supabase/migrations/20261218000100_harden_aurum_wallet_rpc.sql` применена к Supabase:
-- EXECUTE отозван у authenticated/anon/PUBLIC для опасных public/private функций.
-- Параметризованный wallet initializer отключён.
-- `public.aurum_get_wallet()` сохранён как SECURITY DEFINER с фиксированным начальным балансом 2,000 и пустым search_path.
+Миграции применены к Supabase и добавлены в репозиторий:
+- `20261218000100_harden_aurum_wallet_rpc.sql` — отозван EXECUTE у authenticated/anon/PUBLIC для опасных public/private функций; параметризованный wallet initializer отключён; `public.aurum_get_wallet()` сохранён как SECURITY DEFINER с фиксированным стартовым балансом 2 000 и пустым search_path.
+- `20261218000200_secure_market_tick_service_entrypoint.sql` — public market tick wrapper переведён в SECURITY DEFINER для вызова доверенным сервисом; права authenticated/anon на вызов по-прежнему отозваны.
 
-Проверка после применения: для перечисленных отключённых функций `has_function_privilege('authenticated', ..., 'EXECUTE') = false`; для no-arg `public.aurum_get_wallet()` authenticated EXECUTE остаётся true.
+Проверка после первой миграции: для отключённых функций `has_function_privilege('authenticated', ..., 'EXECUTE') = false`; для no-arg `public.aurum_get_wallet()` authenticated EXECUTE остаётся true. Отдельно проверено, что служебная роль сохраняет доступ к public market tick entrypoint.
 
-Состояние существующих записей на момент аудита: `auth.users` — 3, `aurum_profiles` — 2, `aurum_wallets` — 2, `aurum_game_saves` — 2. Автоматический Auth-триггер `on_cripto_user_created` создаёт `profiles` и `wallets`, но не создаёт AURUM-профиль/кошелёк/save. Это нужно согласовать в следующей миграции с сохранением текущих пользователей.
+## 5. Данные и регистрация
 
-## 5. Что ещё требует реализации
+На момент аудита: `auth.users` — 3, `aurum_profiles` — 2, `aurum_wallets` — 2, `aurum_game_saves` — 2. Auth-триггер `on_cripto_user_created` создаёт `profiles` и `wallets`, но не создаёт AURUM-профиль/кошелёк/save. Это нужно согласовать в следующей миграции с сохранением текущих пользователей.
+
+## 6. Что ещё требует реализации
 
 - Supabase Auth в клиенте отсутствует. Нужно заменить локальный псевдо-аккаунт реальной Auth-сессией, не ломая UI профиля.
 - Серверная экономика AURUM ещё не реализована. Нельзя просто загружать клиентский JSONB и считать его правдой.
@@ -75,7 +76,7 @@ RLS включён на существующих таблицах. Провер�
 - Realtime leaderboard и публичная проекция профиля должны раскрывать только whitelist-поля.
 - Не проверялись вручную все бизнес-инварианты всех торговых RPC и фактический список PostgREST exposed schemas; необходим отдельный тестовый проход до запуска multiplayer.
 
-## 6. Следующий технический этап
+## 7. Следующий технический этап
 
 Следующий этап — спроектировать и реализовать облачный профиль AURUM:
 1. Supabase Auth и связка auth.uid() с существующим игровым профилем.
