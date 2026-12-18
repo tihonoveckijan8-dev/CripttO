@@ -7913,10 +7913,12 @@
               }
 
               case 'buy-upgrade':
-                if (Upgrades.buy(id)) Render.all();
+                if (window.AurumCloud?.snapshot?.().user) void runCloudBusinessAction('upgrade', id);
+                else if (Upgrades.buy(id)) Render.all();
                 break;
               case 'buy-company':
-                if (Business.buyCompany(id)) Render.all();
+                if (window.AurumCloud?.snapshot?.().user) void runCloudBusinessAction('company', id);
+                else if (Business.buyCompany(id)) Render.all();
                 break;
               case 'staff-tab':
                 ui.staffTab = actEl.getAttribute('data-tab') === 'roster' ? 'roster' : 'market';
@@ -7935,6 +7937,10 @@
                 Render.openHeadhunt();
                 break;
               case 'run-headhunt': {
+                if (window.AurumCloud?.snapshot?.().user) {
+                  Render.toast('Подбор сотрудников', 'Серверный подбор персонала ещё не подключён. Локальный найм отключён для облачного аккаунта.', 'warn');
+                  break;
+                }
                 const roleId = document.getElementById('hh-role')?.value;
                 const eduId = document.getElementById('hh-edu')?.value;
                 const focus = document.getElementById('hh-focus')?.value;
@@ -7945,12 +7951,20 @@
                 break;
               }
               case 'hire-candidate':
+                if (window.AurumCloud?.snapshot?.().user) {
+                  Render.toast('Найм сотрудников', 'Серверный найм процедурного штата ещё не подключён. Локальный найм отключён для облачного аккаунта.', 'warn');
+                  break;
+                }
                 if (Staff.hire(id)) {
                   if (actEl.getAttribute('data-close-modal') === '1') Render.closeModal();
                   Render.all();
                 }
                 break;
               case 'train-staff':
+                if (window.AurumCloud?.snapshot?.().user) {
+                  Render.toast('Обучение сотрудников', 'Серверное обучение штата ещё не подключено. Локальные изменения отключены для облачного аккаунта.', 'warn');
+                  break;
+                }
                 if (Staff.train(id)) {
                   const reopen = actEl.getAttribute('data-reopen-cv') === '1';
                   Render.all();
@@ -7961,6 +7975,10 @@
                 if (id) Render.openCandidateCV(id);
                 break;
               case 'fire-staff': {
+                if (window.AurumCloud?.snapshot?.().user) {
+                  Render.toast('Увольнение сотрудников', 'Серверное управление штатом ещё не подключено. Локальные изменения отключены для облачного аккаунта.', 'warn');
+                  break;
+                }
                 const emp = state.staff?.roster?.find((m) => m.id === id);
                 if (!emp) break;
                 const role = Staff.getRole(emp.roleId);
@@ -11512,6 +11530,13 @@
               };
             }
           }
+          state.upgrades = {};
+          state.companies = {};
+          for (const item of (data.business_items || [])) {
+            const quantity = Number(item.quantity || 0);
+            if (item.item_type === 'upgrade') state.upgrades[item.item_id] = quantity;
+            if (item.item_type === 'company') state.companies[item.item_id] = quantity;
+          }
           cloudEconomyReady = true;
           if (notify) Render.toast('Серверная экономика', 'Баланс, уровень и активы загружены из Supabase.', 'success');
           return {ok:true,data};
@@ -11556,6 +11581,31 @@
         };
         Render.all();
         Render.toast('Серверная операция выполнена', messages[action], 'success');
+        return true;
+      }
+
+      async function runCloudBusinessAction(itemType, itemId) {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) return false;
+        if (!cloudEconomyReady) {
+          Render.toast('Синхронизация', 'Дождитесь загрузки серверного состояния и повторите действие.', 'warn');
+          return false;
+        }
+        const result = await window.AurumCloud.purchaseBusinessItem(itemType, itemId);
+        if (!result?.ok) {
+          Render.toast('Операция отклонена сервером', Utils.escapeHtml(result?.error || 'Не удалось выполнить покупку.'), 'error');
+          return false;
+        }
+        const refreshed = await loadServerEconomy(false);
+        if (!refreshed.ok) {
+          Render.toast('Нужна синхронизация', 'Покупка прошла, но обновить состояние не удалось. Перезагрузите серверное состояние.', 'warn');
+          return false;
+        }
+        const receipt = result.data || {};
+        Render.all();
+        Render.toast('Серверная покупка выполнена',
+          (itemType === 'company' ? 'Компания' : 'Улучшение') + ' · уровень ' + Number(receipt.quantity || 0) +
+          ' · списано ' + Utils.fmtMoney(Number(receipt.price || 0)) + '.', 'success');
         return true;
       }
 
