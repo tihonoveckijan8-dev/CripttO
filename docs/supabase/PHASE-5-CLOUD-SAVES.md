@@ -39,7 +39,7 @@ Background saves are debounced/throttled. Manual save and explicit cloud-load ac
 
 ## Database validation and access
 
-Migration `20261218075911_aurum_cloud_state_revisioned` adds the columns and trigger. The trigger rejects unsupported top-level and nested keys, limits payload size to 8 KiB, and validates the schema version and selected profile/preference fields.
+Migrations `20261218075911_aurum_cloud_state_revisioned` and `20261218080238_harden_aurum_cloud_state_validation` add the columns and harden validation/revision control. The trigger rejects unsupported top-level and nested keys, validates JSON field types and enum values, limits payload size to 8 KiB, and validates the schema version. It runs on every row update so clients cannot forge the revision or server timestamp.
 
 Existing RLS on `aurum_game_saves` remains enabled:
 - authenticated users can SELECT only their own row;
@@ -52,6 +52,8 @@ No service-role key is used in the browser.
 
 - Migration applied successfully to Supabase.
 - Three existing save rows have valid initialized `cloud_state` envelopes.
+- A transactional trigger test confirmed revision increments and server timestamp behavior; rollback left no test data behind.
+- Attempts to add a forbidden `balance` field and omit the schema version were rejected by the database.
 - RLS remains enabled; authenticated SELECT/UPDATE grants exist; anonymous SELECT is false.
 - JavaScript syntax compilation passed for `script.js` and `cloud-auth.js`.
 
