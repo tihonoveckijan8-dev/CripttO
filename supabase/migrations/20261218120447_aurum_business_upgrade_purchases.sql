@@ -101,6 +101,10 @@ DECLARE
   v_progress_result jsonb;
   v_receipt jsonb;
   v_required_education text;
+  v_company_slots integer:=0;
+  v_upgrade_slots integer:=0;
+  v_staff_used integer:=0;
+  v_staff_capacity integer:=2;
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='28000'; END IF;
   IF p_request_id IS NULL OR p_item_type NOT IN ('company','upgrade') OR p_item_id IS NULL OR length(p_item_id)>64 THEN
@@ -135,6 +139,34 @@ BEGIN
     RAISE EXCEPTION 'Required education not completed' USING ERRCODE='42501',
       DETAIL=jsonb_build_object('required_education',v_required_education)::text;
   END IF;
+  IF p_item_type='upgrade' AND p_item_id='hr_expand' THEN
+    SELECT coalesce(sum(b.quantity*c.staff_capacity),0)::integer INTO v_company_slots
+      FROM public.aurum_player_business_items b
+      JOIN public.aurum_business_catalog c USING(item_type,item_id)
+      WHERE b.user_id=v_uid AND b.item_type='company';
+    v_staff_capacity:=2+v_company_slots+(v_quantity*2);
+    SELECT coalesce(sum(quantity),0)::integer INTO v_staff_used
+      FROM public.aurum_player_business_items WHERE user_id=v_uid AND item_type='employee';
+    IF v_staff_used>v_staff_capacity THEN
+      RAISE EXCEPTION 'Current employee count exceeds recalculated staff capacity' USING ERRCODE='23514';
+    END IF;
+  END IF;
+
+  IF p_item_type='company' THEN
+    SELECT coalesce(sum(b.quantity*c.staff_capacity),0)::integer INTO v_company_slots
+      FROM public.aurum_player_business_items b
+      JOIN public.aurum_business_catalog c USING(item_type,item_id)
+      WHERE b.user_id=v_uid AND b.item_type='company';
+    SELECT coalesce(sum(b.quantity),0)::integer INTO v_staff_used
+      FROM public.aurum_player_business_items b WHERE b.user_id=v_uid AND b.item_type='employee';
+    SELECT coalesce(sum(b.quantity*c.staff_capacity),0)::integer INTO v_upgrade_slots
+      FROM public.aurum_player_business_items b
+      JOIN public.aurum_business_catalog c USING(item_type,item_id)
+      WHERE b.user_id=v_uid AND b.item_type='upgrade' AND b.item_id='hr_expand';
+    v_staff_capacity:=2+v_company_slots+v_upgrade_slots;
+    -- Company acquisition increases capacity; this operation cannot reduce it.
+  END IF;
+
   v_cost:=round(v_item.base_cost*power(v_item.cost_multiplier::numeric,v_quantity),2);
   INSERT INTO public.aurum_wallets(user_id,cash,locked_cash) VALUES(v_uid,25000,0) ON CONFLICT(user_id) DO NOTHING;
   SELECT * INTO v_wallet FROM public.aurum_wallets WHERE user_id=v_uid FOR UPDATE;
