@@ -134,6 +134,12 @@
     });
   }
 
+  async function purchaseBusinessItem(itemType,itemId) {
+    return callEconomyRpc('aurum_purchase_business_item',{
+      p_item_type:itemType,p_item_id:itemId,p_request_id:newRequestId()
+    });
+  }
+
   async function sellAsset(assetType,assetId) {
     return callEconomyRpc('aurum_sell_asset',{
       p_asset_type:assetType,p_asset_id:assetId,p_request_id:newRequestId()
@@ -246,6 +252,7 @@
     saveSave,
     getEconomyState,
     purchaseAsset,
+    purchaseBusinessItem,
     sellAsset,
     renovateAsset,
     setResidence,
