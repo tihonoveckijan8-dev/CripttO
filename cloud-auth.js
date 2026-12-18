@@ -1,4 +1,4 @@
-/* AURUM Cloud Auth — Supabase Auth only; no game-state import or balance writes. */
+/* AURUM Cloud Auth + allowlisted profile/preferences sync; never writes economic state. */
 (() => {
   'use strict';
 
