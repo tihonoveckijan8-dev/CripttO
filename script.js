@@ -8105,7 +8105,9 @@
                 const profit = Utils.roundMoney(val - rec.buyCost);
                 Render.openConfirm({
                   title: `Продать «${item.name}»?`,
-                  message: `Вы получите ${Utils.fmtMoney(val)} (с учётом комиссии сделки 6%). Результат: ${Utils.fmtMoney(profit, true)}. Прибыль облагается налогом.`,
+                  message: window.AurumCloud?.snapshot?.().user
+                    ? `Серверная оценка выплаты: ${Utils.fmtMoney(val)}. Налоговый учёт продажи будет подключён отдельным этапом.`
+                    : `Вы получите ${Utils.fmtMoney(val)} (с учётом комиссии сделки 6%). Результат: ${Utils.fmtMoney(profit, true)}. Прибыль облагается налогом.`,
                   image: ASSET_IMAGES[item.id],
                   imageFallback: ASSET_FALLBACKS[item.id],
                   imageCaption: `${item.name} · ${item.location}`,
@@ -8140,7 +8142,7 @@
                 const val = Property.getCurrentValue(item, rec);
                 Render.openConfirm({
                   title: `Продать «${item.name}»?`,
-                  message: `За предмет будет зачислено ${Utils.fmtMoney(val)}. Вы потеряете +${item.prestige} ★ престижа и бонус «${item.bonusLabel}».`,
+                  message: `За предмет будет зачислено ${Utils.fmtMoney(val)}. Вы потеряете +${item.prestige} ★ престижа и бонус «${item.bonusLabel}».` + (window.AurumCloud?.snapshot?.().user ? ' Налоговый учёт продажи пока не подключён.' : ''),
                   image: ASSET_IMAGES[item.id],
                   imageFallback: ASSET_FALLBACKS[item.id],
                   imageCaption: `${item.name} · +${item.prestige} ★`,
@@ -10961,7 +10963,11 @@
                 Render.toast('Регистрация не выполнена', Utils.escapeHtml(result?.error || 'Supabase Auth недоступен.'), 'error');
                 return;
               }
-              if (window.AurumCloud?.snapshot?.().user) await loadCloudSave(false);
+              if (window.AurumCloud?.snapshot?.().user) {
+                await loadCloudSave(false);
+                await loadServerEconomy(false);
+                Render.all();
+              }
               Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
               Account.openModal('saves');
             })();
@@ -10977,6 +10983,8 @@
                 return;
               }
               await loadCloudSave(false);
+              await loadServerEconomy(false);
+              Render.all();
               Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
               Account.openModal('saves');
             })();
@@ -10989,8 +10997,9 @@
                 return;
               }
               await loadCloudSave(false);
+              await loadServerEconomy(false);
               Account.openModal('saves');
-              Render.toast('Облачные данные обновлены', 'Профиль, настройки и серверный кошелёк загружены.', 'success');
+              Render.toast('Облачные данные обновлены', 'Профиль, настройки, серверный кошелёк и активы загружены.', 'success');
             })();
             break;
           case 'cloud-sync':
