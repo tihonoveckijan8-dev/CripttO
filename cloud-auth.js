@@ -108,6 +108,48 @@
     return { ok: true, revision: state.cloudRevision, savedAt: state.cloudSavedAt };
   }
 
+
+  function newRequestId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, ch => {
+      const r=Math.random()*16|0; return (ch==='x'?r:(r&3|8)).toString(16);
+    });
+  }
+
+  async function callEconomyRpc(name,args={}) {
+    if (!state.client || !state.user) return { ok:false,error:'Нет активной облачной сессии.' };
+    const {data,error}=await state.client.rpc(name,args);
+    if (error) return {ok:false,error:normalizeError(error)};
+    await refreshProfile();
+    return {ok:true,data};
+  }
+
+  async function getEconomyState() {
+    return callEconomyRpc('aurum_get_economy_state');
+  }
+
+  async function purchaseAsset(assetType,assetId) {
+    return callEconomyRpc('aurum_purchase_asset',{
+      p_asset_type:assetType,p_asset_id:assetId,p_request_id:newRequestId()
+    });
+  }
+
+  async function sellAsset(assetType,assetId) {
+    return callEconomyRpc('aurum_sell_asset',{
+      p_asset_type:assetType,p_asset_id:assetId,p_request_id:newRequestId()
+    });
+  }
+
+  async function renovateAsset(assetId) {
+    return callEconomyRpc('aurum_renovate_asset',{
+      p_asset_id:assetId,p_request_id:newRequestId()
+    });
+  }
+
+  async function setResidence(assetId) {
+    return callEconomyRpc('aurum_set_residence',{p_asset_id:assetId || null});
+  }
+
   async function init() {
     if (state.client) return;
     if (!window.supabase?.createClient) {
@@ -126,6 +168,7 @@
     }
     state.client.auth.onAuthStateChange((event, session) => {
       state.user = session?.user || null;
+      window.dispatchEvent(new CustomEvent('aurum:auth-changed'));
       if (!state.user) {
         state.profile = null;
         state.wallet = null;
@@ -201,6 +244,11 @@
     refreshProfile,
     loadSave,
     saveSave,
+    getEconomyState,
+    purchaseAsset,
+    sellAsset,
+    renovateAsset,
+    setResidence,
     signUp,
     signIn,
     signOut
