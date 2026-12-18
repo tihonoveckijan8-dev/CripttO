@@ -10,6 +10,9 @@
     user: null,
     profile: null,
     wallet: null,
+    cloudRevision: null,
+    cloudSavedAt: null,
+    cloudError: '',
     loading: false,
     error: ''
   };
@@ -28,6 +31,9 @@
       user: state.user ? { id: state.user.id, email: state.user.email } : null,
       profile: state.profile ? { username: state.profile.username } : null,
       wallet: state.wallet ? { cash: Number(state.wallet.cash), locked_cash: Number(state.wallet.locked_cash) } : null,
+      cloudRevision: state.cloudRevision,
+      cloudSavedAt: state.cloudSavedAt,
+      cloudError: state.cloudError,
       loading: state.loading,
       error: state.error
     };
@@ -51,6 +57,57 @@
     return { ok: true, snapshot: snapshot() };
   }
 
+  async function loadSave() {
+    if (!state.client || !state.user) return { ok: false, error: 'Нет активной облачной сессии.' };
+    const { data, error } = await state.client
+      .from('aurum_game_saves')
+      .select('cloud_state,cloud_revision,cloud_saved_at')
+      .eq('user_id', state.user.id)
+      .maybeSingle();
+    if (error) {
+      state.cloudError = normalizeError(error);
+      return { ok: false, error: state.cloudError };
+    }
+    if (!data) {
+      state.cloudError = 'Облачная запись не найдена. Перезайдите в аккаунт.';
+      return { ok: false, error: state.cloudError };
+    }
+    state.cloudRevision = Number(data.cloud_revision || 0);
+    state.cloudSavedAt = data.cloud_saved_at || null;
+    state.cloudError = '';
+    return { ok: true, data: data.cloud_state, revision: state.cloudRevision, savedAt: state.cloudSavedAt };
+  }
+
+  async function saveSave(payload) {
+    if (!state.client || !state.user) return { ok: false, error: 'Нет активной облачной сессии.' };
+    if (!payload || payload.schemaVersion !== 1) return { ok: false, error: 'Неверная версия облачного сохранения.' };
+    if (state.cloudRevision === null) {
+      const loaded = await loadSave();
+      if (!loaded.ok) return loaded;
+    }
+    const expectedRevision = state.cloudRevision;
+    const { data, error } = await state.client
+      .from('aurum_game_saves')
+      .update({ cloud_state: payload })
+      .eq('user_id', state.user.id)
+      .eq('cloud_revision', expectedRevision)
+      .select('cloud_revision,cloud_saved_at')
+      .maybeSingle();
+    if (error) {
+      state.cloudError = normalizeError(error);
+      return { ok: false, error: state.cloudError };
+    }
+    if (!data) {
+      const latest = await loadSave();
+      state.cloudError = 'Облачное сохранение изменилось в другой вкладке или на другом устройстве. Загрузите последнюю версию перед продолжением.';
+      return { ok: false, conflict: true, latest, error: state.cloudError };
+    }
+    state.cloudRevision = Number(data.cloud_revision);
+    state.cloudSavedAt = data.cloud_saved_at || null;
+    state.cloudError = '';
+    return { ok: true, revision: state.cloudRevision, savedAt: state.cloudSavedAt };
+  }
+
   async function init() {
     if (state.client) return;
     if (!window.supabase?.createClient) {
@@ -63,12 +120,18 @@
     const { data, error } = await state.client.auth.getSession();
     if (error) state.error = normalizeError(error);
     state.user = data?.session?.user || null;
-    if (state.user) await refreshProfile();
+    if (state.user) {
+      await refreshProfile();
+      await loadSave();
+    }
     state.client.auth.onAuthStateChange((event, session) => {
       state.user = session?.user || null;
       if (!state.user) {
         state.profile = null;
         state.wallet = null;
+        state.cloudRevision = null;
+        state.cloudSavedAt = null;
+        state.cloudError = '';
       } else {
         // Defer DB reads until the auth callback has returned.
         setTimeout(() => { refreshProfile().catch(() => {}); }, 0);
@@ -91,7 +154,10 @@
     });
     if (error) return { ok: false, error: normalizeError(error) };
     state.user = data?.session?.user || null;
-    if (state.user) await refreshProfile();
+    if (state.user) {
+      await refreshProfile();
+      await loadSave();
+    }
     return {
       ok: true,
       needsEmailConfirmation: !data?.session,
@@ -110,7 +176,9 @@
     state.user = data.user || data.session?.user || null;
     const profileResult = await refreshProfile();
     if (!profileResult.ok) return { ok: false, error: profileResult.error };
-    return { ok: true, message: 'Вход в облачный аккаунт выполнен.' };
+    const saveResult = await loadSave();
+    if (!saveResult.ok) return { ok: false, error: saveResult.error };
+    return { ok: true, cloudSave: saveResult.data, message: 'Вход в облачный аккаунт выполнен.' };
   }
 
   async function signOut() {
@@ -121,6 +189,9 @@
     state.user = null;
     state.profile = null;
     state.wallet = null;
+    state.cloudRevision = null;
+    state.cloudSavedAt = null;
+    state.cloudError = '';
     return { ok: true };
   }
 
@@ -128,6 +199,8 @@
     init,
     snapshot,
     refreshProfile,
+    loadSave,
+    saveSave,
     signUp,
     signIn,
     signOut
