@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-18  
 **Supabase project:** `cqvjdspcahblvpiqugcv`  
-**Migration:** `20261218130000_aurum_asset_lifecycle`
+**Migration:** `20261218115150_aurum_asset_lifecycle`
 
 ## Delivered
 
