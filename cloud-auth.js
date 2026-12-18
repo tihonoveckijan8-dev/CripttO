@@ -78,6 +78,7 @@
 
   async function signUp(email, password, username) {
     await init();
+    if (!state.client) return { ok: false, error: state.error || 'Supabase client недоступен.' };
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Введите корректный email.' };
@@ -100,6 +101,7 @@
 
   async function signIn(email, password) {
     await init();
+    if (!state.client) return { ok: false, error: state.error || 'Supabase client недоступен.' };
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
     if (!cleanEmail || !cleanPassword) return { ok: false, error: 'Введите email и пароль.' };
@@ -113,6 +115,7 @@
 
   async function signOut() {
     await init();
+    if (!state.client) return { ok: false, error: state.error || 'Supabase client недоступен.' };
     const { error } = await state.client.auth.signOut();
     if (error) return { ok: false, error: normalizeError(error) };
     state.user = null;
