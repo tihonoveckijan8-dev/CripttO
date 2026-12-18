@@ -41,7 +41,8 @@ The multiplier is read from the server-owned ownership row, not supplied by the 
 - Client-side appreciation ticks for selected collectible property are not ported. Server sale uses the stored `value_multiplier`, initially 1.
 - Tax accrual on realized asset profit, family harmony effects, prestige totals, rental income and upkeep are not yet server-authoritative.
 - No legacy local ownership, balances, or progression were imported.
-- Browser UI is not yet wired to these RPCs; localStorage remains the current gameplay authority until integration is completed.
+- Authenticated browser sessions now load wallet/progression/owned assets through `aurum_get_economy_state()` and route real-estate/property purchase, sale, renovation and residence selection through the RPCs. Offline/local accounts retain the legacy local behavior.
+- Other economic systems (upgrades, companies, employees, education, investors, taxes, rewards, passive income, etc.) are still local-only; this integration is a limited asset vertical slice, not a fully server-authoritative game.
 
 ## Verification
 
@@ -56,3 +57,11 @@ Executed transaction-scoped tests and rolled the transaction back:
 - anon cannot execute sale/renovation; authenticated can.
 
 The test transaction was rolled back. Existing player balances and assets were not changed by verification.
+
+## Browser integration update
+
+Updated `cloud-auth.js` with authenticated RPC wrappers and request UUID generation. Updated `script.js` to hydrate the visible asset state from the server after session initialization, sign-in, and cloud refresh. Asset lifecycle actions in authenticated sessions now call server RPCs and then rehydrate the wallet and owned-asset state. The UI displays a warning that sale-tax accounting is not yet server-backed.
+
+JavaScript syntax validation passed for both `script.js` and `cloud-auth.js` after the integration.
+
+Not yet verified: live browser end-to-end behavior with a real authenticated session, multiple tabs/devices, and network interruption/retry. A browser smoke test is still required before treating the UI integration as production-ready.
