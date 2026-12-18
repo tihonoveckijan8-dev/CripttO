@@ -1288,6 +1288,7 @@
           try {
             state.savedAt = Date.now();
             localStorage.setItem(CONFIG.KEYS.STATE, Storage.serialize(state));
+            scheduleCloudSave();
             const el = document.getElementById('save-status-text');
             if (el) el.textContent = `Сохранено в ${Utils.fmtTime(state.savedAt)}`;
             if (!silent) Render.toast('Прогресс сохранён', 'Состояние игры записано в localStorage.', 'success');
@@ -10043,9 +10044,13 @@
                     <div class="item-metric-row"><span>Облачный ник</span><span>${Utils.escapeHtml(cloud.profile?.username || '—')}</span></div>
                     <div class="item-metric-row"><span>Серверный баланс</span><strong class="text-gold">${cloud.wallet ? Utils.fmtCost(cloud.wallet.cash) : 'Не загружен'}</strong></div>
                     <div class="item-metric-row"><span>Зарезервировано</span><span>${cloud.wallet ? Utils.fmtCost(cloud.wallet.locked_cash) : '—'}</span></div>
+                    <div class="item-metric-row"><span>Синхронизация</span><strong>${cloudSaveConflict ? 'Конфликт версий' : cloudSyncStatus}</strong></div>
+                    <div class="item-metric-row"><span>Последнее облачное сохранение</span><span>${cloud.cloudSavedAt ? Utils.fmtDateTime(new Date(cloud.cloudSavedAt).getTime()) : 'Ещё не сохранялось'}</span></div>
                   </div>
-                  <p class="text-sec" style="font-size:11.5px;">Это серверный кошелёк. Он пока не синхронизирован с локальным игровым балансом и не изменяется игровыми действиями.</p>
+                  <p class="text-sec" style="font-size:11.5px;">В облако попадают только имя профиля и настройки графика. Баланс, сделки, монеты, недвижимость, имущество, образование и прочие экономические данные не синхронизируются и не принимаются как достоверные.</p>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-gold btn-sm" data-action="cloud-sync">Сохранить в облако</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-load">Загрузить из облака</button>
                     <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-refresh">Обновить данные</button>
                     <button type="button" class="btn btn-danger-outline btn-sm" data-action="cloud-signout">Выйти из облака</button>
                   </div>
@@ -10946,6 +10951,8 @@
                 Render.toast('Регистрация не выполнена', Utils.escapeHtml(result?.error || 'Supabase Auth недоступен.'), 'error');
                 return;
               }
+              if (window.AurumCloud?.snapshot?.().user) await loadCloudSave(false);
+              await loadCloudSave(false);
               Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
               Account.openModal('saves');
             })();
@@ -10971,8 +10978,22 @@
                 Render.toast('Не удалось обновить облачные данные', Utils.escapeHtml(result?.error || 'Ошибка соединения.'), 'error');
                 return;
               }
+              await loadCloudSave(false);
               Account.openModal('saves');
-              Render.toast('Облачные данные обновлены', 'Профиль и серверный кошелёк загружены.', 'success');
+              Render.toast('Облачные данные обновлены', 'Профиль, настройки и серверный кошелёк загружены.', 'success');
+            })();
+            break;
+          case 'cloud-sync':
+            void (async () => {
+              const result = await pushCloudSave(true);
+              Account.openModal('saves');
+              if (result?.conflict) Render.toast('Обнаружен конфликт', 'Загрузите последнюю облачную версию перед дальнейшей синхронизацией.', 'warn');
+            })();
+            break;
+          case 'cloud-load':
+            void (async () => {
+              const result = await loadCloudSave(true);
+              Account.openModal('saves');
             })();
             break;
           case 'cloud-signout':
@@ -11311,10 +11332,118 @@
         el.style.setProperty('--gy', `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
       }, { passive: true });
 
+      let cloudSaveTimer = null;
+      let cloudSaveInFlight = false;
+      let cloudSaveConflict = false;
+      let cloudSyncStatus = 'Ожидание';
+
+      function buildCloudSavePayload() {
+        const handle = String(state.account?.handle || '@trader')
+          .replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 16);
+        return {
+          schemaVersion: 1,
+          profile: {
+            name: String(state.player?.name || 'Трейдер').trim().slice(0, 24),
+            handle: '@' + (handle || 'trader'),
+            bio: String(state.account?.bio || '').trim().slice(0, 100),
+            avatarColor: ['gold','emerald','azure','amethyst'].includes(state.account?.avatarColor) ? state.account.avatarColor : 'gold',
+            specialization: ['Универсал','Трейдер','Девелопер','Эмитент','Стратег'].includes(state.account?.specialization) ? state.account.specialization : 'Универсал',
+            gender: ['male','female','other'].includes(state.account?.gender) ? state.account.gender : ''
+          },
+          preferences: {
+            chartMode: ['price','portfolio','balance'].includes(state.prefs?.chartMode) ? state.prefs.chartMode : 'price',
+            chartRange: ['1h','24h','7d','30d','all'].includes(state.prefs?.chartRange) ? state.prefs.chartRange : '24h',
+            selectedCoin: String(state.prefs?.selectedCoin || '').slice(0, 10)
+          },
+          savedAt: Date.now()
+        };
+      }
+
+      function applyCloudSavePayload(payload) {
+        if (!payload || payload.schemaVersion !== 1) return false;
+        const profile = payload.profile && typeof payload.profile === 'object' ? payload.profile : {};
+        const prefs = payload.preferences && typeof payload.preferences === 'object' ? payload.preferences : {};
+
+        if (typeof profile.name === 'string' && profile.name.trim()) {
+          state.player.name = profile.name.trim().slice(0, 24);
+        }
+        if (typeof profile.handle === 'string') {
+          const handle = profile.handle.replace(/^@+/, '').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 16);
+          state.account.handle = '@' + (handle || 'trader');
+        }
+        if (typeof profile.bio === 'string') state.account.bio = profile.bio.slice(0, 100);
+        if (['gold','emerald','azure','amethyst'].includes(profile.avatarColor)) state.account.avatarColor = profile.avatarColor;
+        if (['Универсал','Трейдер','Девелопер','Эмитент','Стратег'].includes(profile.specialization)) state.account.specialization = profile.specialization;
+        if (['male','female','other'].includes(profile.gender)) state.account.gender = profile.gender;
+
+        if (['price','portfolio','balance'].includes(prefs.chartMode)) state.prefs.chartMode = prefs.chartMode;
+        if (['1h','24h','7d','30d','all'].includes(prefs.chartRange)) state.prefs.chartRange = prefs.chartRange;
+        if (typeof prefs.selectedCoin === 'string' && state.coins.some((coin) => coin.ticker === prefs.selectedCoin)) {
+          state.prefs.selectedCoin = prefs.selectedCoin;
+        }
+        return true;
+      }
+
+      async function loadCloudSave(notify = false) {
+        if (!window.AurumCloud?.snapshot?.().user) return { ok: false, error: 'Сначала войдите в облачный аккаунт.' };
+        cloudSyncStatus = 'Загрузка';
+        const result = await window.AurumCloud.loadSave();
+        if (!result?.ok) {
+          cloudSyncStatus = 'Ошибка загрузки';
+          if (notify) Render.toast('Облачное сохранение', Utils.escapeHtml(result?.error || 'Не удалось загрузить сохранение.'), 'error');
+          return result || { ok: false, error: 'Облачное сохранение недоступно.' };
+        }
+        cloudSaveConflict = false;
+        const applied = applyCloudSavePayload(result.data);
+        if (applied) {
+          Storage.save(true);
+          Render.all();
+        }
+        cloudSyncStatus = 'Синхронизировано';
+        if (notify) Render.toast('Облачное сохранение загружено', 'Профиль и настройки обновлены. Экономические данные не затронуты.', 'success');
+        return { ok: true, applied, revision: result.revision };
+      }
+
+      async function pushCloudSave(manual = false) {
+        if (!window.AurumCloud?.snapshot?.().user) return { ok: false, error: 'Нет облачной сессии.' };
+        if (cloudSaveConflict) {
+          cloudSyncStatus = 'Нужна загрузка';
+          return { ok: false, conflict: true, error: 'Сначала загрузите актуальную облачную версию.' };
+        }
+        if (cloudSaveInFlight) return { ok: false, busy: true };
+        cloudSaveInFlight = true;
+        cloudSyncStatus = 'Сохранение';
+        try {
+          const result = await window.AurumCloud.saveSave(buildCloudSavePayload());
+          if (!result?.ok) {
+            cloudSaveConflict = Boolean(result?.conflict);
+            cloudSyncStatus = cloudSaveConflict ? 'Конфликт версий' : 'Ошибка сохранения';
+            if (manual) Render.toast('Облачное сохранение', Utils.escapeHtml(result?.error || 'Не удалось сохранить.'), 'error');
+            return result || { ok: false, error: 'Не удалось сохранить.' };
+          }
+          cloudSyncStatus = 'Синхронизировано';
+          if (manual) Render.toast('Облачное сохранение', 'Профиль и настройки отправлены в облако.', 'success');
+          return result;
+        } finally {
+          cloudSaveInFlight = false;
+        }
+      }
+
+      function scheduleCloudSave() {
+        if (!window.AurumCloud?.snapshot?.().user || cloudSaveConflict) return;
+        if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = setTimeout(() => {
+          cloudSaveTimer = null;
+          void pushCloudSave(false);
+        }, 2500);
+      }
+
       // Bootstrap
       function init() {
         Storage.load();
-        window.AurumCloud?.init?.();
+        window.AurumCloud?.init?.().then(() => {
+          if (window.AurumCloud?.snapshot?.().user) void loadCloudSave(false);
+        }).catch((err) => console.warn('AURUM cloud init error:', err));
         Staff.ensurePool();
         for (const c of state.coins) {
           if (c.isCustom) CoinBots.ensure(c);
