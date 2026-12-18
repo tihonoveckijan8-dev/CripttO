@@ -1551,6 +1551,9 @@
           return 1 + (state.upgrades.edu_mentor || 0) * 0.18;
         },
         addXP(baseAmount) {
+          // In authenticated cloud sessions, XP is granted only by server-validated RPC transactions.
+          // Other local-only game activities will receive server XP after their economy RPCs are ported.
+          if (window.AurumCloud?.snapshot?.().user) return;
           if (!Utils.isFiniteNum(baseAmount) || baseAmount <= 0) return;
           const gained = Math.max(1, Math.round(baseAmount * Economy.getXpMultiplier()));
           state.player.xp += gained;
