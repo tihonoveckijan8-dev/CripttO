@@ -11431,11 +11431,11 @@
 
       function scheduleCloudSave() {
         if (!window.AurumCloud?.snapshot?.().user || cloudSaveConflict) return;
-        if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
+        if (cloudSaveTimer) return;
         cloudSaveTimer = setTimeout(() => {
           cloudSaveTimer = null;
           void pushCloudSave(false);
-        }, 2500);
+        }, 15000);
       }
 
       // Bootstrap
