@@ -140,6 +140,32 @@
     });
   }
 
+  async function getStaffState() {
+    return callEconomyRpc('aurum_get_staff_state');
+  }
+
+  async function refreshStaffCandidates() {
+    return callEconomyRpc('aurum_refresh_staff_candidates');
+  }
+
+  async function hireStaff(candidateId) {
+    return callEconomyRpc('aurum_staff_hire',{
+      p_candidate_id:candidateId,p_request_id:newRequestId()
+    });
+  }
+
+  async function fireStaff(employeeId) {
+    return callEconomyRpc('aurum_staff_fire',{
+      p_employee_id:employeeId,p_request_id:newRequestId()
+    });
+  }
+
+  async function trainStaff(employeeId) {
+    return callEconomyRpc('aurum_staff_train',{
+      p_employee_id:employeeId,p_request_id:newRequestId()
+    });
+  }
+
   async function sellAsset(assetType,assetId) {
     return callEconomyRpc('aurum_sell_asset',{
       p_asset_type:assetType,p_asset_id:assetId,p_request_id:newRequestId()
@@ -253,6 +279,11 @@
     getEconomyState,
     purchaseAsset,
     purchaseBusinessItem,
+    getStaffState,
+    refreshStaffCandidates,
+    hireStaff,
+    fireStaff,
+    trainStaff,
     sellAsset,
     renovateAsset,
     setResidence,
