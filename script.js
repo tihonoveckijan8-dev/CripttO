@@ -10952,7 +10952,6 @@
                 return;
               }
               if (window.AurumCloud?.snapshot?.().user) await loadCloudSave(false);
-              await loadCloudSave(false);
               Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
               Account.openModal('saves');
             })();
@@ -10967,6 +10966,7 @@
                 Render.toast('Вход не выполнен', Utils.escapeHtml(result?.error || 'Supabase Auth недоступен.'), 'error');
                 return;
               }
+              await loadCloudSave(false);
               Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
               Account.openModal('saves');
             })();
