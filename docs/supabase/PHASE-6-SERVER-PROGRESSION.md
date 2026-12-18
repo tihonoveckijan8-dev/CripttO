@@ -31,3 +31,11 @@
 - Other game economy balances and progression subsystems are not yet server-authoritative.
 - No real browser end-to-end test has yet been performed with an authenticated account.
 - Existing player progress remains at the established baseline; no local saves were imported.
+
+## RLS/performance follow-up
+
+Applied migration `20261218115955_aurum_progression_rls_performance`:
+- Added a covering index for the `aurum_owned_assets(asset_type, asset_id)` catalog foreign key.
+- Wrapped `auth.uid()` in scalar SELECTs for the three new ownership-scoped RLS policies to avoid repeated evaluation per row.
+
+Supabase Advisors still report intentional authenticated-executable `SECURITY DEFINER` public RPCs (the AURUM RPCs validate `auth.uid()` and have no anon EXECUTE) and unrelated pre-existing findings such as `telegram_accounts` with RLS enabled but no policies and other tables' missing FK indexes. Review the Advisor output before production launch.
