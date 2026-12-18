@@ -2775,6 +2775,10 @@
           return true;
         },
         hireEmployee(id) {
+          if (window.AurumCloud?.snapshot?.().user) {
+            Render.toast('Найм сотрудников', 'Серверный найм фиксированных должностей ещё не подключён. Локальный найм отключён для облачного аккаунта.', 'warn');
+            return false;
+          }
           const emp = CATALOG.EMPLOYEES.find((e) => e.id === id);
           if (!emp) return false;
           if (state.player.level < emp.reqLevel) {
