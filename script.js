@@ -1287,7 +1287,16 @@
         save(silent = true) {
           try {
             state.savedAt = Date.now();
-            localStorage.setItem(CONFIG.KEYS.STATE, Storage.serialize(state));
+            let persistedState = state;
+            if (window.AurumCloud?.snapshot?.().user && cloudLocalStateBackup) {
+              persistedState = JSON.parse(JSON.stringify(state));
+              persistedState.player.balance = cloudLocalStateBackup.player.balance;
+              persistedState.player.level = cloudLocalStateBackup.player.level;
+              persistedState.player.xp = cloudLocalStateBackup.player.xp;
+              persistedState.realEstate = JSON.parse(JSON.stringify(cloudLocalStateBackup.realEstate));
+              persistedState.property = JSON.parse(JSON.stringify(cloudLocalStateBackup.property));
+            }
+            localStorage.setItem(CONFIG.KEYS.STATE, Storage.serialize(persistedState));
             scheduleCloudSave();
             const el = document.getElementById('save-status-text');
             if (el) el.textContent = `Сохранено в ${Utils.fmtTime(state.savedAt)}`;
@@ -11460,6 +11469,7 @@
 
       let cloudEconomyReady = false;
       let cloudEconomyLoading = false;
+      let cloudLocalStateBackup = null;
 
       async function loadServerEconomy(notify = false) {
         const cloud = window.AurumCloud?.snapshot?.();
@@ -11474,6 +11484,7 @@
             return result || {ok:false,error:'Не удалось загрузить серверное состояние.'};
           }
           const data = result.data;
+          if (!cloudLocalStateBackup) cloudLocalStateBackup = JSON.parse(JSON.stringify(state));
           state.player.balance = Number(data.wallet?.cash || 0);
           state.player.level = Number(data.progress?.level || 1);
           state.player.xp = Number(data.progress?.xp || 0);
@@ -11499,7 +11510,6 @@
             }
           }
           cloudEconomyReady = true;
-          Storage.save(true);
           if (notify) Render.toast('Серверная экономика', 'Баланс, уровень и активы загружены из Supabase.', 'success');
           return {ok:true,data};
         } catch (err) {
@@ -11548,7 +11558,16 @@
 
       window.addEventListener('aurum:auth-changed', () => {
         const cloud = window.AurumCloud?.snapshot?.();
-        if (!cloud?.user) { cloudEconomyReady = false; return; }
+        if (!cloud?.user) {
+          cloudEconomyReady = false;
+          if (cloudLocalStateBackup) {
+            state = cloudLocalStateBackup;
+            ui.lastBalance = state.player.balance;
+            cloudLocalStateBackup = null;
+            Render.all();
+          }
+          return;
+        }
         setTimeout(() => { void loadServerEconomy(false).then(() => Render.all()); }, 0);
       });
 
