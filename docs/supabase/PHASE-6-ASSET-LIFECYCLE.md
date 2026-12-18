@@ -60,7 +60,7 @@ The test transaction was rolled back. Existing player balances and assets were n
 
 ## Browser integration update
 
-Updated `cloud-auth.js` with authenticated RPC wrappers and request UUID generation. Updated `script.js` to hydrate the visible asset state from the server after session initialization, sign-in, and cloud refresh. Asset lifecycle actions in authenticated sessions now call server RPCs and then rehydrate the wallet and owned-asset state. The UI displays a warning that sale-tax accounting is not yet server-backed.
+Updated `cloud-auth.js` with authenticated RPC wrappers and request UUID generation. Updated `script.js` to hydrate the visible asset state from the server after session initialization, sign-in, and cloud refresh. Asset lifecycle actions in authenticated sessions now call server RPCs and then rehydrate the wallet and owned-asset state. The UI displays a warning that sale-tax accounting is not yet server-backed. Server-hydrated wallet/progression/asset fields are kept out of localStorage snapshots; the pre-cloud local state is restored on cloud sign-out.
 
 JavaScript syntax validation passed for both `script.js` and `cloud-auth.js` after the integration.
 
