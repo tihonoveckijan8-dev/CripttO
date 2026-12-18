@@ -9900,6 +9900,7 @@
           const bt = CoinBots.getTotals();
           const backup = Storage.getBackupInfo();
           const accounts = Account.listAccounts();
+          const cloud = window.AurumCloud?.snapshot?.() || { user: null, profile: null, wallet: null, loading: false };
 
           let content = '';
           if (tab === 'profile') {
@@ -10031,6 +10032,41 @@
             `;
           } else {
             content = `
+              <div class="panel" style="padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--bg-input);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong style="font-size:14px;">Облачный аккаунт Supabase</strong>
+                  <span class="pill ${cloud.user ? 'pill-pos' : 'pill-neu'}">${cloud.user ? 'Подключён' : 'Не подключён'}</span>
+                </div>
+                ${cloud.user ? `
+                  <div class="item-metrics">
+                    <div class="item-metric-row"><span>Email</span><span>${Utils.escapeHtml(cloud.user.email || '')}</span></div>
+                    <div class="item-metric-row"><span>Облачный ник</span><span>${Utils.escapeHtml(cloud.profile?.username || '—')}</span></div>
+                    <div class="item-metric-row"><span>Серверный баланс</span><strong class="text-gold">${cloud.wallet ? Utils.fmtCost(cloud.wallet.cash) : 'Не загружен'}</strong></div>
+                    <div class="item-metric-row"><span>Зарезервировано</span><span>${cloud.wallet ? Utils.fmtCost(cloud.wallet.locked_cash) : '—'}</span></div>
+                  </div>
+                  <p class="text-sec" style="font-size:11.5px;">Это серверный кошелёк. Он пока не синхронизирован с локальным игровым балансом и не изменяется игровыми действиями.</p>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-refresh">Обновить данные</button>
+                    <button type="button" class="btn btn-danger-outline btn-sm" data-action="cloud-signout">Выйти из облака</button>
+                  </div>
+                ` : `
+                  <p class="text-sec" style="font-size:12px;">Создайте облачный аккаунт или войдите по email. Пароль обрабатывает Supabase Auth; в игровом localStorage он не сохраняется.</p>
+                  <div class="field">
+                    <label class="field-label" for="cloud-email">Email</label>
+                    <input type="email" class="input" id="cloud-email" autocomplete="email" maxlength="254" placeholder="name@example.com">
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="cloud-password">Пароль (минимум 8 символов)</label>
+                    <input type="password" class="input" id="cloud-password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Введите пароль">
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-gold" data-action="cloud-signin">Войти</button>
+                    <button type="button" class="btn btn-info" data-action="cloud-signup">Создать облачный аккаунт</button>
+                  </div>
+                  <p class="text-muted" style="font-size:11px;">Новый облачный кошелёк получает $25 000. Существующее локальное сохранение не переносится автоматически.</p>
+                `}
+              </div>
+
               <div class="panel" style="padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg-input);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                   <strong style="font-size:13.5px;">Локальный PIN-код</strong>
@@ -10899,6 +10935,57 @@
           case 'acc-logout':
             Account.logout();
             break;
+          case 'cloud-signup':
+            void (async () => {
+              const result = await window.AurumCloud?.signUp(
+                document.getElementById('cloud-email')?.value,
+                document.getElementById('cloud-password')?.value,
+                state.account?.handle || state.player?.name || 'trader'
+              );
+              if (!result?.ok) {
+                Render.toast('Регистрация не выполнена', Utils.escapeHtml(result?.error || 'Supabase Auth недоступен.'), 'error');
+                return;
+              }
+              Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
+              Account.openModal('saves');
+            })();
+            break;
+          case 'cloud-signin':
+            void (async () => {
+              const result = await window.AurumCloud?.signIn(
+                document.getElementById('cloud-email')?.value,
+                document.getElementById('cloud-password')?.value
+              );
+              if (!result?.ok) {
+                Render.toast('Вход не выполнен', Utils.escapeHtml(result?.error || 'Supabase Auth недоступен.'), 'error');
+                return;
+              }
+              Render.toast('Облачный аккаунт', Utils.escapeHtml(result.message), 'success');
+              Account.openModal('saves');
+            })();
+            break;
+          case 'cloud-refresh':
+            void (async () => {
+              const result = await window.AurumCloud?.refreshProfile();
+              if (!result?.ok) {
+                Render.toast('Не удалось обновить облачные данные', Utils.escapeHtml(result?.error || 'Ошибка соединения.'), 'error');
+                return;
+              }
+              Account.openModal('saves');
+              Render.toast('Облачные данные обновлены', 'Профиль и серверный кошелёк загружены.', 'success');
+            })();
+            break;
+          case 'cloud-signout':
+            void (async () => {
+              const result = await window.AurumCloud?.signOut();
+              if (!result?.ok) {
+                Render.toast('Выход не выполнен', Utils.escapeHtml(result?.error || 'Ошибка соединения.'), 'error');
+                return;
+              }
+              Account.openModal('saves');
+              Render.toast('Вы вышли из облачного аккаунта', 'Локальная игра и её сохранение не изменены.', 'info');
+            })();
+            break;
 
           // Auth gate
           case 'auth-enter': {
@@ -11227,6 +11314,7 @@
       // Bootstrap
       function init() {
         Storage.load();
+        window.AurumCloud?.init?.();
         Staff.ensurePool();
         for (const c of state.coins) {
           if (c.isCustom) CoinBots.ensure(c);
