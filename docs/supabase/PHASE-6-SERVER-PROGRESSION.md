@@ -39,3 +39,7 @@ Applied migration `20261218115955_aurum_progression_rls_performance`:
 - Wrapped `auth.uid()` in scalar SELECTs for the three new ownership-scoped RLS policies to avoid repeated evaluation per row.
 
 Supabase Advisors still report intentional authenticated-executable `SECURITY DEFINER` public RPCs (the AURUM RPCs validate `auth.uid()` and have no anon EXECUTE) and unrelated pre-existing findings such as `telegram_accounts` with RLS enabled but no policies and other tables' missing FK indexes. Review the Advisor output before production launch.
+
+## XP threshold precision
+
+Applied follow-up migration `20261218120030_aurum_progression_bigint_thresholds`. The next-level XP threshold and RPC receipt fields now use PostgreSQL `bigint`, avoiding 32-bit integer overflow at higher progression levels (the server cap is level 100).
