@@ -42,4 +42,4 @@ Supabase Advisors still report intentional authenticated-executable `SECURITY DE
 
 ## XP threshold precision
 
-Applied follow-up migration `20261218120030_aurum_progression_bigint_thresholds`. The next-level XP threshold and RPC receipt fields now use PostgreSQL `bigint`, avoiding 32-bit integer overflow at higher progression levels (the server cap is level 100).
+Applied follow-up migration `20261218120045_aurum_progression_bigint_thresholds`. The next-level XP threshold and RPC receipt fields now use PostgreSQL `bigint`, avoiding 32-bit integer overflow at higher progression levels (the server cap is level 100).
