@@ -39,7 +39,7 @@ Background saves are debounced/throttled. Manual save and explicit cloud-load ac
 
 ## Database validation and access
 
-Migration `20261218200000_aurum_cloud_state_revisioned` adds the columns and trigger. The trigger rejects unsupported top-level and nested keys, limits payload size to 8 KiB, and validates the schema version and selected profile/preference fields.
+Migration `20261218075911_aurum_cloud_state_revisioned` adds the columns and trigger. The trigger rejects unsupported top-level and nested keys, limits payload size to 8 KiB, and validates the schema version and selected profile/preference fields.
 
 Existing RLS on `aurum_game_saves` remains enabled:
 - authenticated users can SELECT only their own row;
