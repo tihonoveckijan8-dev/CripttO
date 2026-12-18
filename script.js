@@ -7935,7 +7935,9 @@
                 Render.section();
                 break;
               case 'staff-refresh':
-                if (Staff.refreshPool()) Render.all();
+                if (window.AurumCloud?.snapshot?.().user) {
+                  void runCloudStaffAction('refresh');
+                } else if (Staff.refreshPool()) Render.all();
                 break;
               case 'open-headhunt':
                 Render.openHeadhunt();
@@ -7956,7 +7958,9 @@
               }
               case 'hire-candidate':
                 if (window.AurumCloud?.snapshot?.().user) {
-                  Render.toast('Найм сотрудников', 'Серверный найм процедурного штата ещё не подключён. Локальный найм отключён для облачного аккаунта.', 'warn');
+                  void runCloudStaffAction('hire', id).then((ok) => {
+                    if (ok && actEl.getAttribute('data-close-modal') === '1') Render.closeModal();
+                  });
                   break;
                 }
                 if (Staff.hire(id)) {
@@ -7966,7 +7970,10 @@
                 break;
               case 'train-staff':
                 if (window.AurumCloud?.snapshot?.().user) {
-                  Render.toast('Обучение сотрудников', 'Серверное обучение штата ещё не подключено. Локальные изменения отключены для облачного аккаунта.', 'warn');
+                  const reopen = actEl.getAttribute('data-reopen-cv') === '1';
+                  void runCloudStaffAction('train', id).then((ok) => {
+                    if (ok && reopen) Render.openCandidateCV(id);
+                  });
                   break;
                 }
                 if (Staff.train(id)) {
@@ -7979,10 +7986,6 @@
                 if (id) Render.openCandidateCV(id);
                 break;
               case 'fire-staff': {
-                if (window.AurumCloud?.snapshot?.().user) {
-                  Render.toast('Увольнение сотрудников', 'Серверное управление штатом ещё не подключено. Локальные изменения отключены для облачного аккаунта.', 'warn');
-                  break;
-                }
                 const emp = state.staff?.roster?.find((m) => m.id === id);
                 if (!emp) break;
                 const role = Staff.getRole(emp.roleId);
@@ -7992,7 +7995,11 @@
                   confirmText: 'Уволить',
                   danger: true,
                   onConfirm: () => {
-                    if (Staff.fire(id)) Render.all();
+                    if (window.AurumCloud?.snapshot?.().user) {
+                      void runCloudStaffAction('fire', id);
+                    } else if (Staff.fire(id)) {
+                      Render.all();
+                    }
                     Render.closeModal();
                   }
                 });
@@ -11541,6 +11548,18 @@
             if (item.item_type === 'upgrade') state.upgrades[item.item_id] = quantity;
             if (item.item_type === 'company') state.companies[item.item_id] = quantity;
           }
+          const staffResult = await window.AurumCloud.getStaffState();
+          if (!staffResult?.ok || !staffResult.data?.ok) {
+            cloudEconomyReady = false;
+            if (notify) Render.toast('Серверный штат', Utils.escapeHtml(staffResult?.error || 'Не удалось загрузить штат.'), 'error');
+            return staffResult || {ok:false,error:'Не удалось загрузить серверный штат.'};
+          }
+          state.staff = Staff.sanitize({
+            roster: staffResult.data.roster || [],
+            candidates: staffResult.data.candidates || [],
+            totalHired: Number(staffResult.data.total_hired || 0)
+          }, {}, state.player.level);
+          Staff.syncCounts();
           cloudEconomyReady = true;
           if (notify) Render.toast('Серверная экономика', 'Баланс, уровень и активы загружены из Supabase.', 'success');
           return {ok:true,data};
@@ -11610,6 +11629,39 @@
         Render.toast('Серверная покупка выполнена',
           (itemType === 'company' ? 'Компания' : 'Улучшение') + ' · уровень ' + Number(receipt.quantity || 0) +
           ' · списано ' + Utils.fmtMoney(Number(receipt.price || 0)) + '.', 'success');
+        return true;
+      }
+
+      async function runCloudStaffAction(action, employeeId = null) {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) return false;
+        if (!cloudEconomyReady) {
+          Render.toast('Синхронизация', 'Дождитесь загрузки серверного состояния и повторите действие.', 'warn');
+          return false;
+        }
+        let result;
+        if (action === 'refresh') result = await window.AurumCloud.refreshStaffCandidates();
+        else if (action === 'hire') result = await window.AurumCloud.hireStaff(employeeId);
+        else if (action === 'fire') result = await window.AurumCloud.fireStaff(employeeId);
+        else if (action === 'train') result = await window.AurumCloud.trainStaff(employeeId);
+        else return false;
+        if (!result?.ok) {
+          Render.toast('Операция со штатом отклонена', Utils.escapeHtml(result?.error || 'Не удалось выполнить действие.'), 'error');
+          return false;
+        }
+        const refreshed = await loadServerEconomy(false);
+        if (!refreshed.ok) {
+          Render.toast('Нужна синхронизация', 'Операция выполнена, но штат не удалось обновить. Повторно загрузите серверное состояние.', 'warn');
+          return false;
+        }
+        Render.all();
+        const messages = {
+          refresh: 'Сервер обновил пул кандидатов.',
+          hire: 'Сотрудник принят в штат. Баланс и опыт обновлены сервером.',
+          fire: 'Сотрудник уволен. Освобождено рабочее место.',
+          train: 'Обучение сотрудника оплачено и сохранено сервером.'
+        };
+        Render.toast('Управление персоналом', messages[action], 'success');
         return true;
       }
 
