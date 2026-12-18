@@ -7659,7 +7659,7 @@
         },
 
         bind() {
-          document.addEventListener('click', (e) => {
+          document.addEventListener('click', async (e) => {
             const navEl = e.target.closest('[data-nav]');
             if (navEl) {
               const target = navEl.getAttribute('data-nav');
@@ -8080,16 +8080,22 @@
                 break;
               }
               case 'buy-estate':
-                if (RealEstate.buy(id)) {
+                if (window.AurumCloud?.snapshot?.().user) {
+                  if (await runCloudAssetAction('purchase','real_estate',id) && actEl.getAttribute('data-close-modal') === '1') Render.closeModal();
+                } else if (RealEstate.buy(id)) {
                   if (actEl.getAttribute('data-close-modal') === '1') Render.closeModal();
                   Render.all();
                 }
                 break;
               case 'reno-estate':
-                if (RealEstate.renovate(id)) Render.all();
+                if (window.AurumCloud?.snapshot?.().user) await runCloudAssetAction('renovate','real_estate',id);
+                else if (RealEstate.renovate(id)) Render.all();
                 break;
               case 'toggle-residence':
-                if (RealEstate.toggleResidence(id)) Render.all();
+                if (window.AurumCloud?.snapshot?.().user) {
+                  const targetResidence = state.realEstate.residenceId === id ? null : id;
+                  await runCloudAssetAction('residence','real_estate',targetResidence);
+                } else if (RealEstate.toggleResidence(id)) Render.all();
                 break;
               case 'sell-estate': {
                 const item = RealEstate.getSpec(id);
@@ -8105,8 +8111,9 @@
                   imageCaption: `${item.name} · ${item.location}`,
                   confirmText: `Продать · ${Utils.fmtCost(val)}`,
                   danger: true,
-                  onConfirm: () => {
-                    if (RealEstate.sell(id)) Render.all();
+                  onConfirm: async () => {
+                    if (window.AurumCloud?.snapshot?.().user) await runCloudAssetAction('sell','real_estate',id);
+                    else if (RealEstate.sell(id)) Render.all();
                     Render.closeModal();
                   }
                 });
@@ -8119,7 +8126,9 @@
                 Render.section();
                 break;
               case 'buy-prop':
-                if (Property.buy(id)) {
+                if (window.AurumCloud?.snapshot?.().user) {
+                  if (await runCloudAssetAction('purchase','property',id) && actEl.getAttribute('data-close-modal') === '1') Render.closeModal();
+                } else if (Property.buy(id)) {
                   if (actEl.getAttribute('data-close-modal') === '1') Render.closeModal();
                   Render.all();
                 }
@@ -8137,8 +8146,9 @@
                   imageCaption: `${item.name} · +${item.prestige} ★`,
                   confirmText: `Продать · ${Utils.fmtCost(val)}`,
                   danger: true,
-                  onConfirm: () => {
-                    if (Property.sell(id)) Render.all();
+                  onConfirm: async () => {
+                    if (window.AurumCloud?.snapshot?.().user) await runCloudAssetAction('sell','property',id);
+                    else if (Property.sell(id)) Render.all();
                     Render.closeModal();
                   }
                 });
@@ -11438,11 +11448,110 @@
         }, 15000);
       }
 
+
+      let cloudEconomyReady = false;
+      let cloudEconomyLoading = false;
+
+      async function loadServerEconomy(notify = false) {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) { cloudEconomyReady = false; return {ok:false,error:'Нет облачной сессии.'}; }
+        if (cloudEconomyLoading) return {ok:false,busy:true};
+        cloudEconomyLoading = true;
+        try {
+          const result = await window.AurumCloud.getEconomyState();
+          if (!result?.ok || !result.data?.ok) {
+            cloudEconomyReady = false;
+            if (notify) Render.toast('Серверная экономика', Utils.escapeHtml(result?.error || 'Не удалось загрузить состояние.'), 'error');
+            return result || {ok:false,error:'Не удалось загрузить серверное состояние.'};
+          }
+          const data = result.data;
+          state.player.balance = Number(data.wallet?.cash || 0);
+          state.player.level = Number(data.progress?.level || 1);
+          state.player.xp = Number(data.progress?.xp || 0);
+          state.realEstate.index = 1;
+          state.realEstate.owned = {};
+          state.realEstate.residenceId = null;
+          state.property = {};
+          for (const row of (data.owned_assets || [])) {
+            const acquiredAt = row.acquired_at ? Date.parse(row.acquired_at) : Date.now();
+            if (row.asset_type === 'real_estate') {
+              state.realEstate.owned[row.asset_id] = {
+                reno: Number(row.renovation_level || 0),
+                buyCost: Number(row.acquisition_price || 0),
+                boughtAt: Number.isFinite(acquiredAt) ? acquiredAt : Date.now()
+              };
+              if (row.is_residence) state.realEstate.residenceId = row.asset_id;
+            } else if (row.asset_type === 'property') {
+              state.property[row.asset_id] = {
+                buyCost: Number(row.acquisition_price || 0),
+                valueMult: Number(row.value_multiplier || 1),
+                boughtAt: Number.isFinite(acquiredAt) ? acquiredAt : Date.now()
+              };
+            }
+          }
+          cloudEconomyReady = true;
+          Storage.save(true);
+          if (notify) Render.toast('Серверная экономика', 'Баланс, уровень и активы загружены из Supabase.', 'success');
+          return {ok:true,data};
+        } catch (err) {
+          cloudEconomyReady = false;
+          const message = String(err?.message || err || 'Ошибка загрузки экономики');
+          if (notify) Render.toast('Серверная экономика', Utils.escapeHtml(message), 'error');
+          return {ok:false,error:message};
+        } finally {
+          cloudEconomyLoading = false;
+        }
+      }
+
+      async function runCloudAssetAction(action, assetType, assetId) {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) return false;
+        if (!cloudEconomyReady) {
+          Render.toast('Синхронизация', 'Дождитесь загрузки серверного состояния и повторите действие.', 'warn');
+          return false;
+        }
+        let result;
+        if (action === 'purchase') result = await window.AurumCloud.purchaseAsset(assetType, assetId);
+        else if (action === 'sell') result = await window.AurumCloud.sellAsset(assetType, assetId);
+        else if (action === 'renovate') result = await window.AurumCloud.renovateAsset(assetId);
+        else if (action === 'residence') result = await window.AurumCloud.setResidence(assetId);
+        else return false;
+        if (!result?.ok) {
+          Render.toast('Операция отклонена сервером', Utils.escapeHtml(result?.error || 'Не удалось выполнить операцию.'), 'error');
+          return false;
+        }
+        const refreshed = await loadServerEconomy(false);
+        if (!refreshed.ok) {
+          Render.toast('Нужна синхронизация', 'Операция прошла, но обновить состояние не удалось. Перезагрузите серверное состояние.', 'warn');
+          return false;
+        }
+        const receipt = result.data || {};
+        const messages = {
+          purchase: 'Актив куплен. Баланс и собственность подтверждены сервером.',
+          sell: 'Актив продан. Зачислено ' + Utils.fmtMoney(Number(receipt.proceeds || 0)) + '.',
+          renovate: 'Реновация завершена: уровень ' + Number(receipt.renovation_level || 0) + '.',
+          residence: 'Личная резиденция обновлена.'
+        };
+        Render.all();
+        Render.toast('Серверная операция выполнена', messages[action], 'success');
+        return true;
+      }
+
+      window.addEventListener('aurum:auth-changed', () => {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) { cloudEconomyReady = false; return; }
+        setTimeout(() => { void loadServerEconomy(false).then(() => Render.all()); }, 0);
+      });
+
       // Bootstrap
       function init() {
         Storage.load();
-        window.AurumCloud?.init?.().then(() => {
-          if (window.AurumCloud?.snapshot?.().user) void loadCloudSave(false);
+        window.AurumCloud?.init?.().then(async () => {
+          if (window.AurumCloud?.snapshot?.().user) {
+            await loadCloudSave(false);
+            await loadServerEconomy(false);
+            Render.all();
+          }
         }).catch((err) => console.warn('AURUM cloud init error:', err));
         Staff.ensurePool();
         for (const c of state.coins) {
