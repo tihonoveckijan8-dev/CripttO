@@ -18,7 +18,7 @@ Current public schema:
 - **17 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **18 migration history entries**.
+- **19 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -37,6 +37,7 @@ The generic CRIPTO wallet and AURUM game wallet remain separate.
 - Business/upgrade catalog and server-side purchases.
 - Staff candidate generation, roster persistence, hire, fire, and training.
 - Idempotent wallet ledger receipts.
+- Read-only server cashflow preview RPC for company income, real-estate rent/upkeep, property upkeep, and the currently verified business/property modifiers. This is a limited preview, not an accrual/settlement engine.
 
 Staff generation is server-owned. Candidate generation is serialized through the player's progression row. Hiring checks role limits, level, staff capacity and funds. Hire/train/fire operations write ledger events. The staff implementation is a fresh V2 implementation based on the Phase 7 product contract; it is not a byte-for-byte restoration of the unavailable historical staff SQL files. Education-tier selection uses progression-weighted rolls. Server training cost is currently `max(2,500, current_salary × 1,000 × next_training_level)`; review this balance rule before launch.
 
@@ -75,7 +76,7 @@ The Security Advisor reports 12 authenticated SECURITY DEFINER warnings. These c
 
 ## Remaining work — not production complete
 
-1. **Authoritative cashflow:** passive company income, rent, staff payroll, taxes, offline accrual, settlement cadence and idempotent accrual are not deployed. Phase 8/8A remains a contract/audit only.
+1. **Authoritative cashflow:** a read-only limited preview is deployed. Wallet accrual/settlement, staff payroll/direct income, family/investor modifiers, taxes, offline accrual and idempotent settlement are not deployed. Phase 8/8A remains a contract/audit only.
 2. **Staff follow-ups:** headhunting, candidate search filters, and server application of staff effects to passive income, rent, company income, fees, taxes and XP remain unfinished.
 3. **Education workflow:** the education table and purchase prerequisite checks exist; course purchase/completion RPCs still need implementation.
 4. **Legacy trading/market backend:** positions, orders, trades, market assets, tick scheduler and related private functions were not rebuilt in this AURUM V2 slice. The two historical wallet/market hardening migrations were intentionally skipped because their prerequisites are absent from the tracked SQL source.
