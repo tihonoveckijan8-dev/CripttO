@@ -4772,10 +4772,11 @@
             if (q && !c.name.toLowerCase().includes(q) && !c.ticker.toLowerCase().includes(q)) return false;
             return true;
           });
+          const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
           if (ui.coinSort === 'price_desc') list.sort((a, b) => b.price - a.price);
           else if (ui.coinSort === 'price_asc') list.sort((a, b) => a.price - b.price);
-          else if (ui.coinSort === 'change_desc') list.sort((a, b) => b.change24h - a.change24h);
-          else if (ui.coinSort === 'change_asc') list.sort((a, b) => a.change24h - b.change24h);
+          else if (!cloudMarketActive && ui.coinSort === 'change_desc') list.sort((a, b) => b.change24h - a.change24h);
+          else if (!cloudMarketActive && ui.coinSort === 'change_asc') list.sort((a, b) => a.change24h - b.change24h);
           else if (ui.coinSort === 'vol_desc') list.sort((a, b) => b.vol24h - a.vol24h);
           return list;
         },
