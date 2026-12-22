@@ -71,6 +71,10 @@ All database smoke tests ran inside SQL transactions and were rolled back.
 
 The cashflow settlement API uses a `SECURITY INVOKER` wrapper in `public` and a `SECURITY DEFINER` implementation in the non-exposed `private` schema. Both require the authenticated caller identity; the implementation has an empty `search_path`. EXECUTE is granted to `authenticated` and denied to `anon`/`PUBLIC` on the public wrapper. The private checkpoint table has RLS enabled and no direct role grants. The Security Advisor reports 13 pre-existing/intentional authenticated SECURITY DEFINER endpoints; the new settlement wrapper does not add a public SECURITY DEFINER finding. One INFO lint notes the checkpoint table has no RLS policy; this is intentional because direct table access is revoked and all writes occur through the guarded RPC.
 
+## Phase 8C.2 — crypto market/portfolio audit
+
+The client portfolio and trade accounting contract has been audited and documented in `PHASE-8C2-CRYPTO-MARKET-AUDIT.md`. V2 has no crypto market, position or trade tables. Cloud saves intentionally contain only profile/preferences; the current cloud economy loader does not hydrate crypto positions or market state, and the browser trading path still mutates local cash/positions. Therefore crypto trading, total-net-worth tax brackets and investor eligibility are not server-authoritative in cloud mode. The next implementation gate is a server-owned market price engine followed by idempotent server trade execution and position valuation. No schema migration or player-data change was made in the audit.
+
 ## Remaining work — not production complete
 
 1. **Cashflow parity:** server staff direct income/payroll and selected completed-education modifiers are now included. Family income/upkeep/modifiers, investor equity/company modifiers, temporary buffs/events, prestige, taxes and tax arrears remain excluded. Tax handling remains separate and local-only; it is not deducted by this settlement RPC.
