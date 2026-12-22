@@ -136,3 +136,8 @@ Connected server tax accrual to two authoritative transaction sources: positive 
 ## Phase 8C.2B.7.2 — property sale tax
 
 Server asset sales now accrue tax on positive realized gain for both real estate and property. The sale RPC preserves the recorded acquisition basis (including renovation costs), computes max(0, proceeds minus basis), and posts tax atomically before committing the sale receipt. Idempotent sale retries reuse the original receipt. Server tax period/overdue behavior remains pending a product decision about mapping the legacy 180 local game seconds to server wall-clock time. See PHASE-8C2B7-2-PROPERTY-SALE-TAX.md.
+
+
+## Phase 8C.2B.8 — server game-time tax periods
+
+Deployed the 180-game-second tax clock. The server stores remaining game seconds, accepted speed (1×/2×/5×/10×), pause state, heartbeat timestamp and period count. Authenticated one-second heartbeats advance time using the previously accepted state; server elapsed time is capped at two seconds per heartbeat, so offline gaps do not accrue. Completed periods apply the existing 15% overdue penalty to outstanding tax and journal it in the tax ledger. `cloud-auth.js` exposes the heartbeat RPC and `script.js` synchronizes the cloud tax countdown and totals. Cloud auto-pay remains unported. Existing passive cashflow settlement remains wall-clock based and is not affected by this game clock. See `PHASE-8C2B8-SERVER-GAME-TIME-TAX-PERIODS.md`.
