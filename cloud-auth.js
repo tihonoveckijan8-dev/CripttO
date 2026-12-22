@@ -2,8 +2,8 @@
 (() => {
   'use strict';
 
-  const SUPABASE_URL = 'https://cqvjdspcahblvpiqugcv.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD';
+  const SUPABASE_URL = 'https://hjxradulaovqkkfdggfd.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_75FokG8raoylNnttizjxvQ_GRis2qK2';
 
   const state = {
     client: null,
