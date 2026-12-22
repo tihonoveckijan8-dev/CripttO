@@ -25,10 +25,11 @@ The legacy tax period is 180 **game seconds**, not wall-clock seconds. A game se
 
 ## Deliberate limitations / follow-up
 
-- Cloud auto-pay is not yet ported; the existing server payment RPC remains manual full-payment only.
+- Cloud manual tax payment is now routed through the existing server `aurum_pay_taxes()` RPC; the client refreshes wallet/tax state after success. Cloud auto-pay is not yet ported and its toggle is disabled for cloud sessions.
+- The legacy 18% passive-income efficiency reduction while overdue is not yet applied by the server cashflow preview/settlement. This remains a required follow-up before claiming full tax-system parity.
 - The current server passive cashflow settlement is wall-clock based and is not paused by this tax clock. Aligning passive cashflow with game pause/speed is a separate economy-design change and must not be inferred from this tax-period decision.
 - Heartbeat gaps over 2 seconds are intentionally discarded. Background-tab throttling may therefore make the cloud tax clock run slower than the local visual simulation until the browser resumes regular ticks.
-- No real Auth users exist in the V2 project, so multi-period accrual and penalty ledger E2E could not be exercised with a real account.
+- No real Auth users exist in the V2 project, so multi-period accrual, penalty ledger, and server payment UI E2E could not be exercised with a real account.
 
 ## Verification
 
