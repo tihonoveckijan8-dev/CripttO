@@ -128,6 +128,10 @@
     return callEconomyRpc('aurum_get_economy_state');
   }
 
+  async function getCashflowPreview() {
+    return callEconomyRpc('aurum_get_cashflow_preview');
+  }
+
   async function purchaseAsset(assetType,assetId) {
     return callEconomyRpc('aurum_purchase_asset',{
       p_asset_type:assetType,p_asset_id:assetId,p_request_id:newRequestId()
