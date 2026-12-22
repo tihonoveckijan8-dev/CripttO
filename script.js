@@ -1934,6 +1934,7 @@
           Render.updateTopControls();
         },
         getSentiment() {
+          if (window.AurumCloud?.snapshot?.().user) return { score: 50, label: 'История недоступна', cls: 'text-gold' };
           if (!state.coins.length) return { score: 50, label: 'Нейтрально', cls: 'text-gold' };
           const avg = state.coins.reduce((s, c) => s + (c.change24h || 0), 0) / state.coins.length;
           const score = Utils.clamp(Math.round(50 + avg * 6.5), 5, 95);
@@ -4710,7 +4711,8 @@
         // Unified Coin Card Component (used across Exchange & Coins)
         coinCard(coin, { showDelete = false, modalTrade = false, preview = false } = {}) {
           const isSelected = !preview && state.prefs.selectedCoin === coin.ticker;
-          const pos = coin.change24h >= 0;
+          const cloudMarketActive = !preview && Boolean(window.AurumCloud?.snapshot?.().user);
+          const pos = !cloudMarketActive && coin.change24h >= 0;
           const holding = !preview ? state.portfolio[coin.ticker] : null;
           const tradeAction = modalTrade ? 'quick-trade' : 'select-trade';
           const canSell = preview ? true : Boolean(holding && holding.qty > 1e-9);
@@ -4727,7 +4729,7 @@
                     </div>
                   </div>
                 </div>
-                <span class="coin-change ${pos ? 'pos' : 'neg'}" ${preview ? '' : `data-coin-chg="${Utils.escapeHtml(coin.ticker)}"`}>${Utils.fmtPct(coin.change24h)}</span>
+                <span class="coin-change ${cloudMarketActive ? 'neu' : (pos ? 'pos' : 'neg')}" ${preview ? '' : `data-coin-chg="${Utils.escapeHtml(coin.ticker)}"`}>${cloudMarketActive ? '—' : Utils.fmtPct(coin.change24h)}</span>
               </div>
 
               <div class="coin-price-row">
@@ -6880,8 +6882,9 @@
                 }
               }
               if (chEl) {
-                chEl.textContent = Utils.fmtPct(c.change24h);
-                chEl.className = `coin-change ${c.change24h >= 0 ? 'pos' : 'neg'}`;
+                const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
+                chEl.textContent = cloudMarketActive ? '—' : Utils.fmtPct(c.change24h);
+                chEl.className = `coin-change ${cloudMarketActive ? 'neu' : (c.change24h >= 0 ? 'pos' : 'neg')}`;
               }
               if (voEl) voEl.textContent = Utils.fmtCompact(c.vol24h);
             }
