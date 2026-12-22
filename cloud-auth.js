@@ -141,7 +141,7 @@
 
   async function getCryptoState() {
     if (!state.client || !state.user) return { ok:false,error:'Нет активной облачной сессии.' };
-    const [positionsResult,tradesResult]=await Promise.all([
+    const [positionsResult,tradesResult,aggregatesResult]=await Promise.all([
       state.client.from('aurum_crypto_positions')
         .select('ticker,quantity,avg_price,updated_at')
         .eq('user_id',state.user.id),
@@ -149,11 +149,18 @@
         .select('id,request_id,side,ticker,quantity,execution_price,gross_amount,fee_amount,fee_rate,net_amount,realized_pnl,receipt,created_at')
         .eq('user_id',state.user.id)
         .order('created_at',{ascending:false})
-        .limit(100)
+        .limit(100),
+      state.client.rpc('aurum_get_crypto_aggregates')
     ]);
     if (positionsResult.error) return {ok:false,error:normalizeError(positionsResult.error)};
     if (tradesResult.error) return {ok:false,error:normalizeError(tradesResult.error)};
-    return {ok:true,positions:positionsResult.data || [],trades:tradesResult.data || []};
+    if (aggregatesResult.error) return {ok:false,error:normalizeError(aggregatesResult.error)};
+    return {
+      ok:true,
+      positions:positionsResult.data || [],
+      trades:tradesResult.data || [],
+      aggregates:aggregatesResult.data || null
+    };
   }
 
   async function executeCryptoTrade(ticker,side,quantity,requestId=newRequestId()) {
