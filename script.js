@@ -6583,10 +6583,10 @@
                   <div class="toggle-row">
                     <div>
                       <div style="font-weight:600;font-size:13px;">Автоматическая оплата</div>
-                      <div class="text-muted" style="font-size:11.5px;">${cloudTaxActive ? 'Автооплата для облачного аккаунта будет подключена отдельно.' : 'Списывать налог в конце периода при достаточном балансе'}</div>
+                      <div class="text-muted" style="font-size:11.5px;">Списывать налог в конце периода при достаточном балансе</div>
                     </div>
                     <label class="switch">
-                      <input type="checkbox" id="tax-autopay-toggle" ${state.taxes.autoPay && !cloudTaxActive ? 'checked' : ''} ${cloudTaxActive ? 'disabled' : ''}>
+                      <input type="checkbox" id="tax-autopay-toggle" ${state.taxes.autoPay ? 'checked' : ''}>
                       <span class="switch-slider"></span>
                     </label>
                   </div>
@@ -8558,8 +8558,25 @@
               ui.lbSort = t.value;
               Render.section();
             } else if (t.id === 'tax-autopay-toggle') {
-              Taxes.toggleAutoPay(t.checked);
-              if (ui.activeTab === 'taxes') Render.section();
+              if (window.AurumCloud?.snapshot?.().user) {
+                const desired = t.checked;
+                t.disabled = true;
+                void window.AurumCloud.setTaxAutoPay(desired).then((result) => {
+                  t.disabled = false;
+                  if (!result?.ok) {
+                    Render.toast('Не удалось изменить автооплату', result?.error || 'Ошибка сервера.', 'error');
+                    t.checked = !desired;
+                  } else {
+                    state.taxes.autoPay = Boolean(result.data?.auto_pay);
+                    Render.toast(state.taxes.autoPay ? 'Автооплата включена' : 'Автооплата отключена',
+                      'Настройка сохранена на сервере.', 'success');
+                  }
+                  if (ui.activeTab === 'taxes') Render.section();
+                });
+              } else {
+                Taxes.toggleAutoPay(t.checked);
+                if (ui.activeTab === 'taxes') Render.section();
+              }
             } else if (t.id === 'fam-residence-select') {
               if (!t.value) {
                 state.realEstate.residenceId = null;
@@ -11347,7 +11364,19 @@
                 state.taxes.accrued = Utils.roundMoney(Number(tax.accrued_tax || 0) + Number(tax.penalties || 0));
                 state.taxes.penalties = Utils.roundMoney(Number(tax.penalties || 0));
                 state.taxes.overdue = Boolean(tax.overdue);
+                state.taxes.autoPay = Boolean(tax.auto_pay);
                 state.taxes.nextCycleSec = Utils.clamp(Math.ceil(Number(tax.remaining_game_seconds || CONFIG.TAX_CYCLE_SECONDS)), 1, CONFIG.TAX_CYCLE_SECONDS);
+                if (Number(tax.auto_paid || 0) > 0) {
+                  void window.AurumCloud.refreshProfile().then((profile) => {
+                    if (profile?.ok) {
+                      const wallet = window.AurumCloud.snapshot().wallet;
+                      if (wallet) state.player.balance = wallet.cash;
+                      Render.nav();
+                      if (ui.activeTab === 'taxes') Render.section();
+                    }
+                  });
+                  Render.toast('Автооплата налогов', `Списано ${Utils.fmtMoney(Number(tax.auto_paid))}.`, 'success');
+                }
                 if (Number(tax.periods_completed || 0) > 0) {
                   Render.nav();
                   if (ui.activeTab === 'taxes') Render.section();
