@@ -40,13 +40,9 @@ The progression lock serializes concurrent wallet mutations for the same player 
 
 The settlement calls the limited server preview and uses its server-derived `net_before_tax` rate. The amount is rounded to cents after multiplying by the server-measured elapsed seconds. The actual ledger delta records the amount applied to cash, not an unclamped negative request.
 
-The current preview includes only:
-- server-owned company quantities and catalogue income;
-- `corp_infra`, `algo_route`, and `estate_mgmt` upgrades;
-- owned real-estate rent/upkeep, residence exclusion and renovation multipliers;
-- owned-property upkeep and catalogue company/rent bonuses.
+At initial Phase 8B deployment, the preview included company/catalogue income, business upgrades, owned real-estate rent/upkeep and owned-property modifiers. Phase 8C.1 subsequently expanded it to include server-owned staff direct income/payroll and completed-education company/staff/passive/rent modifiers. The current exact scope is documented in [Phase 8C.1](PHASE-8C1-STAFF-EDUCATION-CASHFLOW.md).
 
-It excludes staff income/payroll, education, family, investor equity, temporary buffs/events, prestige, taxes and tax arrears. No excluded modifier is silently inferred from local browser state.
+Family income/upkeep/modifiers, investor equity/company modifiers, temporary buffs/events, prestige, taxes and tax arrears remain excluded. No excluded modifier is silently inferred from local browser state.
 
 ## Client integration
 
@@ -84,7 +80,7 @@ JavaScript syntax checks passed for `script.js` and `cloud-auth.js`. A real brow
 ## Remaining work
 
 1. Server-authoritative taxes and tax arrears.
-2. Staff direct income/payroll and staff modifiers.
-3. Education, family, investor, temporary-event and prestige modifiers.
+2. Family income/upkeep/modifiers, investor equity/company modifiers, temporary-event and prestige modifiers.
+3. Server-authoritative taxes, tax arrears and full education course workflow.
 4. Server-side reward/achievement/tax-payment operations and market/trading ledger.
 5. Full browser E2E and multi-tab concurrency test.
