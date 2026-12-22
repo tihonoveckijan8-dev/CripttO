@@ -14,11 +14,11 @@ The new Supabase project is `ACTIVE_HEALTHY`. The database was built cleanly; no
 
 Current public schema:
 
-- **14 tables**, all 14 with RLS enabled.
+- **15 tables**, all 15 with RLS enabled.
 - **17 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **19 migration history entries**.
+- **22 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -37,13 +37,13 @@ The generic CRIPTO wallet and AURUM game wallet remain separate.
 - Business/upgrade catalog and server-side purchases.
 - Staff candidate generation, roster persistence, hire, fire, and training.
 - Idempotent wallet ledger receipts.
-- Read-only server cashflow preview RPC for company income, real-estate rent/upkeep, property upkeep, and the currently verified business/property modifiers. This is a limited preview, not an accrual/settlement engine.
+- Limited server cashflow preview and settlement: company income, real-estate rent/upkeep, property upkeep and verified business/property modifiers; server-time accrual, 24-hour cap, zero-floor negative settlement, idempotent wallet-ledger receipts.
 
 Staff generation is server-owned. Candidate generation is serialized through the player's progression row. Hiring checks role limits, level, staff capacity and funds. Hire/train/fire operations write ledger events. The staff implementation is a fresh V2 implementation based on the Phase 7 product contract; it is not a byte-for-byte restoration of the unavailable historical staff SQL files. Education-tier selection uses progression-weighted rolls. Server training cost is currently `max(2,500, current_salary × 1,000 × next_training_level)`; review this balance rule before launch.
 
 ## Client cutover
 
-`cloud-auth.js` now points to the V2 Supabase URL and the V2 publishable key. The previous project's reference was removed from that file. No service-role or secret key is present in the browser client.
+`cloud-auth.js` points to the V2 Supabase URL and publishable key, exposes `claimCashflow()`, and contains no service-role or secret key. For signed-in cloud sessions, `script.js` claims server cashflow at login and every 60 seconds; local passive wallet/tax mutation is bypassed for that cloud session.
 
 Commit: `920c1e5e5ccc368a17747c1a754f8fd13442c1a0`.
 
@@ -51,7 +51,7 @@ Existing accounts from the old Supabase project were not migrated. Players must 
 
 ## Verification performed
 
-All tests ran inside SQL transactions and were rolled back.
+All database smoke tests ran inside SQL transactions and were rolled back.
 
 - Auth trigger created generic/AURUM profiles, wallets and cloud save.
 - `aurum_get_economy_state()` returned the expected wallet/progression/catalog payload.
@@ -62,25 +62,23 @@ All tests ran inside SQL transactions and were rolled back.
 - Asset purchase succeeded; replaying the same request ID did not double-charge.
 - Residence selection, renovation, sale and business purchase succeeded.
 - Staff candidate refresh succeeded.
-- Test data was rolled back; verification confirmed zero Auth users, staff candidates and staff members remained.
+- Cashflow first claim initialized the checkpoint with zero payout; a 120-second fixture credited $1,320.01 at $11/s; replay returned `already_processed=true` without a second credit.
+- A 3-day fixture was capped to exactly 86,400 seconds and credited only the 24-hour maximum.
+- A negative-flow fixture requested a $336,000 debit against a $25,000 wallet; applied debit was capped at $25,000 and cash stopped at $0.
+- All cashflow test fixtures were rolled back; verification confirmed zero test Auth users remained.
 
 ## Security verification
 
-All 12 public AURUM RPCs checked in this pass have:
-- `SECURITY DEFINER` only where needed for server-owned mutations/read aggregation;
-- empty `search_path`;
-- EXECUTE granted to `authenticated`;
-- EXECUTE denied to `anon` and `PUBLIC`.
-
-The Security Advisor reports 12 authenticated SECURITY DEFINER warnings. These correspond to the intentional authenticated API endpoints; the ACL and search-path checks above were verified. Re-review each new RPC when the API surface changes.
+The cashflow settlement API uses a `SECURITY INVOKER` wrapper in `public` and a `SECURITY DEFINER` implementation in the non-exposed `private` schema. Both require the authenticated caller identity; the implementation has an empty `search_path`. EXECUTE is granted to `authenticated` and denied to `anon`/`PUBLIC` on the public wrapper. The private checkpoint table has RLS enabled and no direct role grants. The Security Advisor reports 13 pre-existing/intentional authenticated SECURITY DEFINER endpoints; the new settlement wrapper does not add a public SECURITY DEFINER finding. One INFO lint notes the checkpoint table has no RLS policy; this is intentional because direct table access is revoked and all writes occur through the guarded RPC.
 
 ## Remaining work — not production complete
 
-1. **Authoritative cashflow:** a read-only limited preview is deployed. Wallet accrual/settlement, staff payroll/direct income, family/investor modifiers, taxes, offline accrual and idempotent settlement are not deployed. Phase 8/8A remains a contract/audit only.
-2. **Staff follow-ups:** headhunting, candidate search filters, and server application of staff effects to passive income, rent, company income, fees, taxes and XP remain unfinished.
-3. **Education workflow:** the education table and purchase prerequisite checks exist; course purchase/completion RPCs still need implementation.
-4. **Legacy trading/market backend:** positions, orders, trades, market assets, tick scheduler and related private functions were not rebuilt in this AURUM V2 slice. The two historical wallet/market hardening migrations were intentionally skipped because their prerequisites are absent from the tracked SQL source.
-5. **Live browser E2E:** database-level smoke tests passed, but a real browser registration/login session, cross-tab save conflict, and end-to-end gameplay test have not yet been run.
-6. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
+1. **Cashflow parity:** limited server settlement is deployed, but it is not formula parity with the local simulator. Staff direct income/payroll, education, family, investor equity, temporary buffs/events, prestige, taxes and tax arrears remain excluded. Tax handling remains separate and local-only; it is not deducted by this settlement RPC.
+2. **Other cloud economy actions:** rewards, achievement payouts, tax payments and legacy market/trading balance mutations still need server-authoritative RPCs or explicit cloud-mode restrictions. The passive cashflow loop alone does not make every game economy action authoritative.
+3. **Staff follow-ups:** headhunting, candidate search filters, and server application of staff effects to passive income, rent, company income, fees, taxes and XP remain unfinished.
+4. **Education workflow:** the education table and purchase prerequisite checks exist; course purchase/completion RPCs still need implementation.
+5. **Legacy trading/market backend:** positions, orders, trades, market assets, tick scheduler and related private functions were not rebuilt in this AURUM V2 slice. The two historical wallet/market hardening migrations were intentionally skipped because their prerequisites are absent from the tracked SQL source.
+6. **Live browser E2E:** database-level smoke tests passed, but a real browser registration/login session, cross-tab save conflict, and end-to-end gameplay test have not yet been run.
+7. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
 
 The old `CRIPTO` project remains untouched and is the rollback/reference source.
