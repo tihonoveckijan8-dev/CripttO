@@ -2,7 +2,7 @@
 
 Date: 2026-12-22  
 Project: `CRIPTO-AURUM-V2` (`hjxradulaovqkkfdggfd`)  
-Status: **READ-ONLY PREVIEW DEPLOYED / WALLET ACCRUAL NOT DEPLOYED**
+Status: **READ-ONLY PREVIEW + PHASE 8B SERVER SETTLEMENT DEPLOYED**
 
 ## Implemented
 
@@ -14,7 +14,7 @@ The RPC derives values only from authenticated server-side records:
 - owned real-estate rent, residence exclusion, renovation rent multiplier and renovation upkeep multiplier;
 - owned-property upkeep and company/rent bonuses stored in catalogue data.
 
-It returns a per-second breakdown, current server wallet snapshot, server timestamp, and explicit included/excluded domain lists. It does not write wallet balances, ledger entries, or accrual checkpoints.
+It returns a per-second breakdown, current server wallet snapshot, server timestamp, and explicit included/excluded domain lists. The preview itself remains read-only. Server wallet settlement is implemented separately in [Phase 8B](PHASE-8B-SERVER-CASHFLOW-SETTLEMENT.md).
 
 ## Explicitly excluded
 
@@ -58,22 +58,8 @@ ACL check:
 
 Security Advisor now reports 13 authenticated SECURITY DEFINER warnings, including this intentional read-only endpoint. The warning is not an anonymous-access finding; the function's ACL was checked directly.
 
-## Not yet deployed
+## Settlement follow-up
 
-- Accrual checkpoint table.
-- `aurum_claim_cashflow(p_request_id)`.
-- Idempotent settlement ledger event.
-- Wallet mutation or negative-cashflow policy.
-- Scheduled worker / claim cadence.
-- Client-side authoritative tick cutover.
-- Full browser E2E.
+Phase 8B now deploys the checkpoint table and idempotent settlement RPC, applies the approved 24-hour/zero-floor/no-tax policy, and switches the signed-in cloud passive tick to login + 60-second server claims. See [Phase 8B — Server Cashflow Settlement](PHASE-8B-SERVER-CASHFLOW-SETTLEMENT.md).
 
-## Product policy required before settlement
-
-Before adding wallet writes, decide:
-1. Maximum offline accrual interval.
-2. Whether negative net cashflow debits available cash, floors at zero, or creates debt.
-3. Whether taxes are included in each accrual window or tracked as a separate liability.
-4. Whether claims are login-triggered, periodic, or scheduled.
-
-Until these decisions are approved, the preview remains read-only and does not change player balances.
+Full browser E2E remains outstanding. The preview's excluded domains remain excluded from settlement; this is a limited server economy, not complete formula parity.
