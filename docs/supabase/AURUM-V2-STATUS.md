@@ -90,7 +90,7 @@ The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-norma
 
 Deployed the first server-owned trading database layer and documented it in `PHASE-8C2B1-SERVER-CRYPTO-TRADING-CORE.md`. V2 now has user-owned crypto positions, an idempotent trade ledger, and an authenticated atomic market buy/sell RPC that uses server quotes, updates the AURUM wallet and position together, writes the wallet ledger, and awards base trade XP through server progression. The server currently applies only the `order_opt` fee reduction because the remaining client fee modifiers are not fully server-owned yet.
 
-The database schema and ACLs were verified. Functional buy/sell/replay tests and browser integration are not yet verified; the attempted temporary Auth-user fixture was blocked by the tool security layer. The UI still uses local trade execution until Phase 8C.2B.2.
+The database schema and ACLs were verified. A dust-close guard migration preserves sub-cent full-close behavior. Functional buy/sell/replay tests and browser integration are not yet verified; the attempted temporary Auth-user fixture was blocked by the tool security layer. The UI still uses local trade execution until Phase 8C.2B.2.
 
 ## Remaining work — not production complete
 
