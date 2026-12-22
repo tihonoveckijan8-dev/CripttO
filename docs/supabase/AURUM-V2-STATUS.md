@@ -18,7 +18,7 @@ Current public schema:
 - **17 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **26 migration history entries**.
+- **27 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -84,7 +84,7 @@ The client portfolio and trade accounting contract is documented in `PHASE-8C2-C
 
 Deployed in V2 and documented in `PHASE-8C2A-SERVER-MARKET-ENGINE.md`. The server now owns the ten starter-asset quotes and nine event templates. A serialized private tick runs every second through `pg_cron`; it applies the existing GBM/OU/Merton/GARCH equations, correlation factor, event drift/volatility, price clamps and price precision. Authenticated users can read a snapshot through `aurum_get_market_snapshot()`; direct table access and market-tick execution are revoked from client roles.
 
-The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-normal method, so formula/distribution parity is preserved but exact per-tick random sequences are not identical to browser `Math.random()`. The global market does not follow an individual player's local game-speed multiplier. Custom coin listing, bot/order-flow integration, OHLCV/history persistence and browser cutover remain future work. No player wallet or portfolio rows were changed.
+The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-normal method, so formula/distribution parity is preserved but exact per-tick random sequences are not identical to browser `Math.random()`. The slow base-price anchor now uses double precision and is not rounded, matching the client calculation. The global market does not follow an individual player's local game-speed multiplier. Custom coin listing, bot/order-flow integration, OHLCV/history persistence and browser cutover remain future work. No player wallet or portfolio rows were changed.
 
 ## Remaining work — not production complete
 
