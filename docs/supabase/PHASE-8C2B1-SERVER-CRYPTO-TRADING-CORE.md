@@ -55,9 +55,26 @@ V2 currently stores `order_opt`, staff roles, owned property catalog bonuses and
 
 1. ~~Add cloud-auth methods for market snapshot, crypto state and trade RPC with UUID request IDs.~~ Done in `cloud-auth.js`; trade wrapper accepts an explicit request UUID for safe retry.
 2. ~~Fail closed for cloud trading while the local simulator/bots/limit-order fills are disabled in cloud sessions.~~ Done in `script.js`; this is a safety gate, not the completed trading UI.
-3. Hydrate cloud market quotes, positions and trade history into the UI from server state.
-4. Route market buy/sell actions through the trade RPC only after server tax handling is specified and tested.
-5. Display server fee/receipt values; refresh wallet, XP, positions and trade history after a successful trade.
-6. Define an explicit one-time import flow for local portfolios. Never silently overwrite or merge a cloud portfolio.
-7. Complete fee modifier parity (education/investor/family/buffs), XP modifier parity, and server-side tax calculation/net-worth integration.
-8. Add authenticated integration tests for buy, sell, replay, insufficient funds, oversell, rounding and concurrent duplicate requests. Browser E2E remains separate.
+3. ~~Hydrate server market quotes and event metadata into the exchange UI.~~ Done in Phase 8C.2B.2; polling interval is 5 seconds.
+4. Hydrate cloud positions and trade history into the UI from server state.
+5. Route market buy/sell actions through the trade RPC only after server tax handling is specified and tested.
+6. Display server fee/receipt values; refresh wallet, XP, positions and trade history after a successful trade.
+7. Define an explicit one-time import flow for local portfolios. Never silently overwrite or merge a cloud portfolio.
+8. Complete fee modifier parity (education/investor/family/buffs), XP modifier parity, and server-side tax calculation/net-worth integration.
+9. Add authenticated integration tests for buy, sell, replay, insufficient funds, oversell, rounding and concurrent duplicate requests. Browser E2E remains separate.
+
+
+## Phase 8C.2B.2 — server market quote hydration
+
+Implemented in `script.js`:
+
+- Authenticated cloud sessions now request `aurum_get_market_snapshot()` after server economy bootstrap and every 5 seconds.
+- Server prices, previous prices, initial prices, volatility, supply, volume and event metadata hydrate the existing exchange coin objects.
+- The cloud exchange banner identifies the server market and discloses that historical chart data and true 24-hour change are not yet persisted server-side.
+- Cloud daily-change labels are displayed as unavailable; sentiment is neutral/unavailable, and sorting by daily change is disabled in cloud mode.
+- Local market ticks, bots, limit-order fills and direct local trade submissions remain disabled for cloud sessions. Local-only profiles retain their original simulator.
+- The market pause control no longer falsely reports that the server market is paused; server market ticks continue independently.
+
+This is quote hydration only. It does not yet hydrate server positions/trade history or enable trading. The server market snapshot was inspected directly: ten active starter assets and a monotonically advancing tick counter were present. No authenticated browser session exists in the project, so the browser polling path has not been exercised end-to-end.
+
+Next: Phase 8C.2B.3 — cloud portfolio hydration, wallet/XP refresh contract, server tax policy, then guarded trade RPC integration.
