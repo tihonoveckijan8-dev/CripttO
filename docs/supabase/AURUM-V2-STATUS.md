@@ -111,3 +111,8 @@ Cloud bootstrap now loads the authenticated user's server-owned crypto positions
 7. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
 
 The old `CRIPTO` project remains untouched and is the rollback/reference source.
+
+
+## Phase 8C.2B.4 — lifetime crypto aggregates
+
+Deployed `aurum_get_crypto_aggregates()` as a read-only SECURITY INVOKER RPC. It uses the authenticated user's RLS-filtered trade rows and returns lifetime trade counts, buy/sell volume, gross volume, fees, realized PnL and win/loss/breakeven sell counts. The browser now uses lifetime server realized PnL in the cloud portfolio summary; the activity list remains limited to the latest 100 receipts. ACL/function properties and a zero-row JWT-subject fixture were verified. There are still no real Auth users or trade rows, so live non-zero aggregates and browser E2E remain untested. Server tax/net-worth accounting and fee/XP modifier parity are still outstanding; cloud trading remains blocked.
