@@ -11317,7 +11317,7 @@
 
               // Cloud accounts settle supported passive cashflow on the server.
               // Local passive balance/tax mutation remains active only for local-only profiles.
-              const cloudCashflowActive = Boolean(window.AurumCloud?.snapshot?.().user && cloudEconomyReady);
+              const cloudCashflowActive = Boolean(window.AurumCloud?.snapshot?.().user);
               if (!cloudCashflowActive) {
                 const pb = Economy.getPassiveBreakdown();
                 if (pb.netBeforeTax !== 0) {
@@ -11587,8 +11587,12 @@
         }
         if (cloudCashflowClaimInFlight) return { ok: false, busy: true };
         cloudCashflowClaimInFlight = true;
+        const claimUserId = window.AurumCloud.snapshot().user.id;
         try {
           const result = await window.AurumCloud.claimCashflow();
+          if (window.AurumCloud?.snapshot?.().user?.id !== claimUserId) {
+            return { ok: false, stale: true };
+          }
           if (!result?.ok || !result.data?.ok) {
             const message = result?.error || result?.data?.error || 'Сервер не подтвердил начисление.';
             if (notify) Render.toast('Серверный денежный поток', Utils.escapeHtml(message), 'error');
@@ -11715,6 +11719,7 @@
       window.addEventListener('aurum:auth-changed', () => {
         const cloud = window.AurumCloud?.snapshot?.();
         cloudEconomyReady = false;
+        TickLoop.resetAccumulators();
         if (!cloud?.user) {
           if (cloudLocalStateBackup) {
             state = cloudLocalStateBackup;
