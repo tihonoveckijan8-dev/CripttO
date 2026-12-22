@@ -5039,7 +5039,7 @@
 
           const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
           const cloudMarketBanner = cloudMarketActive
-            ? `<div class="status-strip event-neu" id="cloud-market-banner" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверные котировки активны</strong> — обновление каждые 5 секунд. Исторические графики и изменение за 24 часа пока не сохраняются сервером и не являются достоверной историей.</span></div><span class="status-disclaimer" id="cloud-market-tick">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)}</span></div>`
+            ? `<div class="status-strip event-neu" id="cloud-market-banner" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверный рынок и портфель активны</strong> — котировки обновляются каждые 5 секунд. Графики и 24ч изменение пока без серверной истории; журнал показывает последние 100 сделок, реализованный PnL рассчитан только по загруженным записям.</span></div><span class="status-disclaimer" id="cloud-market-tick">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)} · позиций ${cloudCryptoStateStatus.positions} · сделок ${cloudCryptoStateStatus.trades}/100</span></div>`
             : '';
           return `
             ${cloudMarketBanner}
@@ -6813,7 +6813,7 @@
           Render.updateTopControls();
           const cloudMarketTick = document.getElementById('cloud-market-tick');
           if (cloudMarketTick && window.AurumCloud?.snapshot?.().user) {
-            cloudMarketTick.textContent = `Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)}`;
+            cloudMarketTick.textContent = `Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)} · позиций ${cloudCryptoStateStatus.positions} · сделок ${cloudCryptoStateStatus.trades}/100`;
           }
 
           if (ui.activeTab === 'exchange') {
