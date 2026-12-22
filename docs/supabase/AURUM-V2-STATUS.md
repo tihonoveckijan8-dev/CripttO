@@ -18,7 +18,7 @@ Current public schema:
 - **17 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **23 migration history entries**.
+- **26 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -38,6 +38,7 @@ The generic CRIPTO wallet and AURUM game wallet remain separate.
 - Staff candidate generation, roster persistence, hire, fire, and training.
 - Idempotent wallet ledger receipts.
 - Server cashflow preview and settlement: company income, real-estate rent/upkeep, property upkeep, server-owned staff direct income/payroll and completed-education company/staff/passive/rent modifiers; server-time accrual, 24-hour cap, zero-floor negative settlement, idempotent wallet-ledger receipts.
+- Phase 8C.2A server market engine: 10 server-owned starter assets, 9 market event templates, private market state, one-second `pg_cron` tick, GBM + OU mean reversion + Merton jump + GARCH(1,1) price evolution, server-side event lifecycle, authenticated read-only market snapshot RPC. The market engine is not yet wired into the browser trading UI.
 
 Staff generation is server-owned. Candidate generation is serialized through the player's progression row. Hiring checks role limits, level, staff capacity and funds. Hire/train/fire operations write ledger events. The staff implementation is a fresh V2 implementation based on the Phase 7 product contract; it is not a byte-for-byte restoration of the unavailable historical staff SQL files. Education-tier selection uses progression-weighted rolls. Server training cost is currently `max(2,500, current_salary × 1,000 × next_training_level)`; review this balance rule before launch.
 
@@ -51,7 +52,7 @@ Existing accounts from the old Supabase project were not migrated. Players must 
 
 ## Verification performed
 
-All database smoke tests ran inside SQL transactions and were rolled back.
+Database fixture smoke tests ran inside SQL transactions and were rolled back. The live global market scheduler is intentionally persistent and advances market prices.
 
 - Auth trigger created generic/AURUM profiles, wallets and cloud save.
 - `aurum_get_economy_state()` returned the expected wallet/progression/catalog payload.
@@ -64,16 +65,26 @@ All database smoke tests ran inside SQL transactions and were rolled back.
 - Staff candidate refresh succeeded.
 - Cashflow first claim initialized the checkpoint with zero payout; a 120-second fixture credited $1,320.01 at $11/s; replay returned `already_processed=true` without a second credit.
 - A 3-day fixture was capped to exactly 86,400 seconds and credited only the 24-hour maximum.
+- Market tick smoke test advanced all 10 assets; scheduler run history shows the latest six one-second executions succeeded.
+- Market event lifecycle was forced inside a rolled-back transaction and returned a valid targeted event payload.
+- Authenticated snapshot RPC returned all 10 assets; anon EXECUTE is denied. Private tick EXECUTE is denied to anon/authenticated/service_role.
+- Performance Advisor reported no warnings after market deployment.
 - A negative-flow fixture requested a $336,000 debit against a $25,000 wallet; applied debit was capped at $25,000 and cash stopped at $0.
 - All cashflow test fixtures were rolled back; verification confirmed zero test Auth users remained.
 
 ## Security verification
 
-The cashflow settlement API uses a `SECURITY INVOKER` wrapper in `public` and a `SECURITY DEFINER` implementation in the non-exposed `private` schema. Both require the authenticated caller identity; the implementation has an empty `search_path`. EXECUTE is granted to `authenticated` and denied to `anon`/`PUBLIC` on the public wrapper. The private checkpoint table has RLS enabled and no direct role grants. The Security Advisor reports 13 pre-existing/intentional authenticated SECURITY DEFINER endpoints; the new settlement wrapper does not add a public SECURITY DEFINER finding. One INFO lint notes the checkpoint table has no RLS policy; this is intentional because direct table access is revoked and all writes occur through the guarded RPC.
+The cashflow settlement API uses a `SECURITY INVOKER` wrapper in `public` and a `SECURITY DEFINER` implementation in the non-exposed `private` schema. Both require the authenticated caller identity; the implementation has an empty `search_path`. EXECUTE is granted to `authenticated` and denied to `anon`/`PUBLIC` on the public wrapper. The private checkpoint table has RLS enabled and no direct role grants. The Security Advisor currently reports 14 authenticated SECURITY DEFINER endpoints: 13 previously existing endpoints plus the new authenticated market snapshot RPC. The market snapshot RPC is intentionally SECURITY DEFINER because it reads private-schema market tables; it checks `auth.uid()`, has an empty `search_path`, and is granted only to `authenticated` (not `anon`/`PUBLIC`). One INFO lint notes the checkpoint table has no RLS policy; this is intentional because direct table access is revoked and all writes occur through the guarded RPC.
 
 ## Phase 8C.2 — crypto market/portfolio audit
 
-The client portfolio and trade accounting contract has been audited and documented in `PHASE-8C2-CRYPTO-MARKET-AUDIT.md`. V2 has no crypto market, position or trade tables. Cloud saves intentionally contain only profile/preferences; the current cloud economy loader does not hydrate crypto positions or market state, and the browser trading path still mutates local cash/positions. Therefore crypto trading, total-net-worth tax brackets and investor eligibility are not server-authoritative in cloud mode. The next implementation gate is a server-owned market price engine followed by idempotent server trade execution and position valuation. No schema migration or player-data change was made in the audit.
+The client portfolio and trade accounting contract is documented in `PHASE-8C2-CRYPTO-MARKET-AUDIT.md`. V2 still has no crypto position or trade tables. Cloud saves intentionally contain only profile/preferences; the browser trading path still mutates local cash/positions. Crypto trading, total-net-worth tax brackets and investor eligibility are therefore not yet server-authoritative in cloud mode.
+
+## Phase 8C.2A — server market engine
+
+Deployed in V2 and documented in `PHASE-8C2A-SERVER-MARKET-ENGINE.md`. The server now owns the ten starter-asset quotes and nine event templates. A serialized private tick runs every second through `pg_cron`; it applies the existing GBM/OU/Merton/GARCH equations, correlation factor, event drift/volatility, price clamps and price precision. Authenticated users can read a snapshot through `aurum_get_market_snapshot()`; direct table access and market-tick execution are revoked from client roles.
+
+The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-normal method, so formula/distribution parity is preserved but exact per-tick random sequences are not identical to browser `Math.random()`. The global market does not follow an individual player's local game-speed multiplier. Custom coin listing, bot/order-flow integration, OHLCV/history persistence and browser cutover remain future work. No player wallet or portfolio rows were changed.
 
 ## Remaining work — not production complete
 
@@ -81,7 +92,7 @@ The client portfolio and trade accounting contract has been audited and document
 2. **Other cloud economy actions:** rewards, achievement payouts, tax payments and legacy market/trading balance mutations still need server-authoritative RPCs or explicit cloud-mode restrictions. The passive cashflow loop alone does not make every game economy action authoritative.
 3. **Staff follow-ups:** headhunting and candidate search filters remain unfinished. Staff passive income/payroll, company and rent modifiers are now included in cashflow; fee, tax, XP and prestige effects are not yet integrated into their server-authoritative systems.
 4. **Education workflow:** cashflow reads completed course records for company/staff/passive/rent modifiers. Course start, payment, timed completion, rush, cancellation/refund, XP and achievement RPCs still need implementation.
-5. **Legacy trading/market backend:** positions, orders, trades, market assets, tick scheduler and related private functions were not rebuilt in this AURUM V2 slice. The two historical wallet/market hardening migrations were intentionally skipped because their prerequisites are absent from the tracked SQL source.
+5. **Trading/portfolio backend:** the global starter-asset market and tick scheduler are deployed, but crypto positions, orders, trade ledger, atomic buy/sell RPCs, custom listings, bot/order-flow integration and OHLCV history are not yet implemented. The browser trading path remains local and must be cut over before server taxes/net-worth brackets can be enabled.
 6. **Live browser E2E:** database-level smoke tests passed, but a real browser registration/login session, cross-tab save conflict, and end-to-end gameplay test have not yet been run.
 7. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
 
