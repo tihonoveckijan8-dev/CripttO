@@ -17,6 +17,8 @@
     error: ''
   };
 
+  let taxClockPending = false;
+
   function normalizeError(error) {
     const message = String(error?.message || error || 'Неизвестная ошибка');
     if (/invalid login credentials/i.test(message)) return 'Неверный email или пароль.';
@@ -173,6 +175,21 @@
     });
     if (!result.ok) return {...result,requestId};
     return {...result,requestId,receipt:result.data};
+  }
+
+  async function advanceTaxClock(speed, paused) {
+    if (!state.client || !state.user) return {ok:false,error:'Нет активной облачной сессии.'};
+    if (taxClockPending) return {ok:false,skipped:true};
+    taxClockPending = true;
+    try {
+      const {data,error}=await state.client.rpc('aurum_advance_tax_clock',{
+        p_speed:Number(speed),p_paused:Boolean(paused)
+      });
+      if (error) return {ok:false,error:normalizeError(error)};
+      return {ok:true,data};
+    } finally {
+      taxClockPending = false;
+    }
   }
 
   async function getTaxState() {
