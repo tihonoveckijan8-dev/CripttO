@@ -7646,6 +7646,15 @@
         },
 
         submitTrade(prefix) {
+          // Cloud trading is deliberately fail-closed until the exchange UI,
+          // server tax accounting and authenticated trade flow are fully wired.
+          if (window.AurumCloud?.snapshot?.().user) {
+            const message = 'Облачная торговля временно отключена до завершения серверной синхронизации.';
+            if (prefix === 'quick') ui.quickError = message;
+            else ui.tradeError = message;
+            Render.updateTerminalQuote(prefix);
+            return { ok: false, error: message };
+          }
           const isQuick = prefix === 'quick';
           const ticker = isQuick ? ui.quickModalCoin : state.prefs.selectedCoin;
           const side = isQuick ? ui.quickSide : ui.tradeSide;
@@ -11305,9 +11314,15 @@
             const prevOverdue = state.taxes.overdue;
 
             for (let i = 0; i < steps; i++) {
-              Market.tick();
-              CoinBots.tick();
-              if (Trading.checkLimitOrders()) limitChanged = true;
+              // The server owns cloud quotes and fills. Never advance the
+              // local market, run local bots or execute local limit orders
+              // while an authenticated cloud session is active.
+              const cloudTradingSession = Boolean(window.AurumCloud?.snapshot?.().user);
+              if (!cloudTradingSession) {
+                Market.tick();
+                CoinBots.tick();
+                if (Trading.checkLimitOrders()) limitChanged = true;
+              }
               RealEstate.tick();
               Property.tick();
               if (Education.tick()) eduCompleted = true;
