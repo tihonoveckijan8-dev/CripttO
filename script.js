@@ -2323,7 +2323,7 @@
           const netWorth = balance + totalAssets;
           const cloudSession = Boolean(window.AurumCloud?.snapshot?.().user);
           const realizedPnl = cloudSession
-            ? state.trades.reduce((sum, trade) => sum + (trade.side === 'sell' && Number.isFinite(trade.realizedPnl) ? trade.realizedPnl : 0), 0)
+            ? Number(cloudCryptoAggregates?.realized_pnl || 0)
             : state.stats.realizedPnl;
           return {
             balance,
@@ -5039,7 +5039,7 @@
 
           const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
           const cloudMarketBanner = cloudMarketActive
-            ? `<div class="status-strip event-neu" id="cloud-market-banner" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверный рынок и портфель активны</strong> — котировки обновляются каждые 5 секунд. Графики и 24ч изменение пока без серверной истории; журнал показывает последние 100 сделок, реализованный PnL рассчитан только по загруженным записям.</span></div><span class="status-disclaimer" id="cloud-market-tick">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)} · позиций ${cloudCryptoStateStatus.positions} · сделок ${cloudCryptoStateStatus.trades}/100</span></div>`
+            ? `<div class="status-strip event-neu" id="cloud-market-banner" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверный рынок и портфель активны</strong> — котировки обновляются каждые 5 секунд. Графики и 24ч изменение пока без серверной истории; журнал показывает последние 100 записей, агрегаты PnL, оборота и комиссий рассчитаны сервером за всю историю.</span></div><span class="status-disclaimer" id="cloud-market-tick">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)} · позиций ${cloudCryptoStateStatus.positions} · сделок ${cloudCryptoStateStatus.trades}/${Utils.fmtCompact(cloudCryptoStateStatus.lifetimeTrades)}</span></div>`
             : '';
           return `
             ${cloudMarketBanner}
@@ -11548,7 +11548,8 @@
       let cloudMarketStatus = { updatedAt: 0, serverTime: null, tickCount: 0, error: '' };
 
       let cloudCryptoStateLoading = false;
-      let cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, error: '' };
+      let cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, lifetimeTrades: 0, error: '' };
+      let cloudCryptoAggregates = null;
 
       function prepareCloudSessionState() {
         if (!cloudLocalStateBackup) cloudLocalStateBackup = JSON.parse(JSON.stringify(state));
@@ -11565,7 +11566,8 @@
         state.stats.realizedPnl = 0;
         state.staff = Staff.sanitize({ roster: [], candidates: [], totalHired: 0 }, {}, state.player.level);
         Staff.syncCounts();
-        cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, error: '' };
+        cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, lifetimeTrades: 0, error: '' };
+        cloudCryptoAggregates = null;
       }
 
       async function loadServerCryptoState(notify = false) {
@@ -11578,10 +11580,11 @@
         // The local-only state is preserved separately in cloudLocalStateBackup.
         state.portfolio = {};
         state.trades = [];
+        cloudCryptoAggregates = null;
         try {
           const result = await window.AurumCloud.getCryptoState();
           if (window.AurumCloud?.snapshot?.().user?.id !== userId) return { ok: false, stale: true };
-          if (!result?.ok || !Array.isArray(result.positions) || !Array.isArray(result.trades)) {
+          if (!result?.ok || !Array.isArray(result.positions) || !Array.isArray(result.trades) || !result.aggregates || result.aggregates.scope !== 'lifetime') {
             const message = result?.error || 'Не удалось загрузить облачный криптопортфель.';
             cloudCryptoStateStatus.error = message;
             if (notify) Render.toast('Облачный портфель', message, 'error');
@@ -11616,10 +11619,12 @@
 
           state.portfolio = portfolio;
           state.trades = trades.slice(0, CONFIG.MAX_TRADES_STORED);
+          cloudCryptoAggregates = result.aggregates;
           cloudCryptoStateStatus = {
             loadedAt: Date.now(),
             positions: Object.keys(portfolio).length,
             trades: state.trades.length,
+            lifetimeTrades: Number(result.aggregates.trade_count || 0),
             error: ''
           };
           Render.patchTick();
