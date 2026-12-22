@@ -18,7 +18,7 @@ Current public schema:
 - **19 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **31 migration history entries**.
+- **33 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -90,7 +90,7 @@ The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-norma
 
 Deployed the first server-owned trading database layer and documented it in `PHASE-8C2B1-SERVER-CRYPTO-TRADING-CORE.md`. V2 now has user-owned crypto positions, an idempotent trade ledger, and an authenticated atomic market buy/sell RPC that uses server quotes, updates the AURUM wallet and position together, writes the wallet ledger, and awards base trade XP through server progression. The server applies `order_opt`, compliance staff and owned-property fee reductions. Education, investor, family and temporary-buff reductions are not yet server-owned.
 
-The database schema and ACLs were verified. A dust-close guard migration preserves sub-cent full-close behavior. Functional buy/sell/replay tests and browser integration are not yet verified; the attempted temporary Auth-user fixture was blocked by the tool security layer. The UI still uses local trade execution until Phase 8C.2B.2.
+The database schema and ACLs were verified. Dust-close guards allow zero-cent full-close receipts and zero-delta `crypto_sell` ledger entries. Functional buy/sell/replay tests and browser integration are not yet verified; the attempted temporary Auth-user fixture was blocked by the tool security layer. The UI still uses local trade execution until Phase 8C.2B.2.
 
 ## Remaining work — not production complete
 
