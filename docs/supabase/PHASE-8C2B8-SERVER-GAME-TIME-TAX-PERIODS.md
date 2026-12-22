@@ -35,3 +35,8 @@ The legacy tax period is 180 **game seconds**, not wall-clock seconds. A game se
 
 - Migration applied successfully to CRIPTO-AURUM-V2.
 - Follow-up checks: function definition/ACL, private table grants/RLS, tax-ledger constraint compatibility, synthetic-user heartbeat tests, and advisor review.
+
+
+## Phase 8C.2B.9 follow-up
+
+Server tax auto-pay, 15% insufficient-funds/disabled-auto-pay penalty behavior, and the 18% overdue passive-income efficiency reduction are implemented in phase 8C.2B.9. Cloud manual tax payment and auto-payment receipts are reflected in the UI cache. See `PHASE-8C2B9-SERVER-TAX-OVERDUE-AUTOPAY.md`.
