@@ -11556,6 +11556,10 @@
         if (cloudCryptoStateLoading) return { ok: false, busy: true };
         cloudCryptoStateLoading = true;
         const userId = cloud.user.id;
+        // Never carry another account's/local portfolio into this cloud view.
+        // The local-only state is preserved separately in cloudLocalStateBackup.
+        state.portfolio = {};
+        state.trades = [];
         try {
           const result = await window.AurumCloud.getCryptoState();
           if (window.AurumCloud?.snapshot?.().user?.id !== userId) return { ok: false, stale: true };
@@ -11632,7 +11636,7 @@
           let applied = 0;
           for (const asset of data.assets) {
             const ticker = String(asset.ticker || '').toUpperCase();
-            const coin = Market.getCoin(ticker);
+            const coin = state.coins.find((item) => item.ticker === ticker) || null;
             const price = Number(asset.price);
             if (!coin || !Number.isFinite(price) || price <= 0) continue;
             const previousPrice = Number(asset.previous_price);
@@ -11912,6 +11916,7 @@
           if (cloudMarketTimer) clearInterval(cloudMarketTimer);
           cloudMarketTimer = null;
           cloudMarketStatus = { updatedAt: 0, serverTime: null, tickCount: 0, error: '' };
+          cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, error: '' };
           if (cloudLocalStateBackup) {
             state = cloudLocalStateBackup;
             ui.lastBalance = state.player.balance;
