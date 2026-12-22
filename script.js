@@ -6586,7 +6586,7 @@
                       <div class="text-muted" style="font-size:11.5px;">${cloudTaxActive ? 'Автооплата для облачного аккаунта будет подключена отдельно.' : 'Списывать налог в конце периода при достаточном балансе'}</div>
                     </div>
                     <label class="switch">
-                      <input type="checkbox" id="tax-autopay-toggle" ${state.taxes.autoPay ? 'checked' : ''} ${cloudTaxActive ? 'disabled' : ''}>
+                      <input type="checkbox" id="tax-autopay-toggle" ${state.taxes.autoPay && !cloudTaxActive ? 'checked' : ''} ${cloudTaxActive ? 'disabled' : ''}>
                       <span class="switch-slider"></span>
                     </label>
                   </div>
