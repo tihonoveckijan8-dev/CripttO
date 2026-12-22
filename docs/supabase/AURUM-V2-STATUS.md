@@ -94,7 +94,7 @@ The database schema and ACLs were verified: anon/PUBLIC cannot execute the trade
 
 ## Phase 8C.2B.2 — server market quote hydration
 
-The exchange now hydrates the ten server-owned market quotes and event metadata from `aurum_get_market_snapshot()` after cloud bootstrap and polls every 5 seconds. Cloud mode displays an explicit warning that historical chart data and true 24-hour changes are not yet server-persisted; daily-change labels/sorting and sentiment are disabled or neutral rather than presenting local synthetic values as authoritative. The local simulator, bots, limit-order fills and local trade submission remain disabled for cloud sessions. This does not yet connect server portfolio positions/trade history or enable buy/sell. The polling path is code-reviewed and the database snapshot was inspected, but no authenticated browser session exists to perform E2E verification.
+The exchange now hydrates the ten server-owned market quotes and event metadata from `aurum_get_market_snapshot()` after cloud bootstrap and polls every 5 seconds. Details: `PHASE-8C2B2-SERVER-MARKET-UI-SYNC.md`. Cloud mode displays an explicit warning that historical chart data and true 24-hour changes are not yet server-persisted; daily-change labels/sorting and sentiment are disabled or neutral rather than presenting local synthetic values as authoritative. The local simulator, bots, limit-order fills and local trade submission remain disabled for cloud sessions. This does not yet connect server portfolio positions/trade history or enable buy/sell. The polling path is code-reviewed and the database snapshot was inspected, but no authenticated browser session exists to perform E2E verification.
 
 ## Remaining work — not production complete
 
