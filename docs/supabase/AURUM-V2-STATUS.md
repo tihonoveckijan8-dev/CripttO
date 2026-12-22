@@ -14,11 +14,11 @@ The new Supabase project is `ACTIVE_HEALTHY`. The database was built cleanly; no
 
 Current public schema:
 
-- **15 tables**, all 15 with RLS enabled.
-- **17 RLS policies**.
+- **17 tables**, all 17 with RLS enabled.
+- **19 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **27 migration history entries**.
+- **31 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -88,7 +88,7 @@ The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-norma
 
 ## Phase 8C.2B.1 — server crypto trading core
 
-Deployed the first server-owned trading database layer and documented it in `PHASE-8C2B1-SERVER-CRYPTO-TRADING-CORE.md`. V2 now has user-owned crypto positions, an idempotent trade ledger, and an authenticated atomic market buy/sell RPC that uses server quotes, updates the AURUM wallet and position together, writes the wallet ledger, and awards base trade XP through server progression. The server currently applies only the `order_opt` fee reduction because the remaining client fee modifiers are not fully server-owned yet.
+Deployed the first server-owned trading database layer and documented it in `PHASE-8C2B1-SERVER-CRYPTO-TRADING-CORE.md`. V2 now has user-owned crypto positions, an idempotent trade ledger, and an authenticated atomic market buy/sell RPC that uses server quotes, updates the AURUM wallet and position together, writes the wallet ledger, and awards base trade XP through server progression. The server applies `order_opt`, compliance staff and owned-property fee reductions. Education, investor, family and temporary-buff reductions are not yet server-owned.
 
 The database schema and ACLs were verified. A dust-close guard migration preserves sub-cent full-close behavior. Functional buy/sell/replay tests and browser integration are not yet verified; the attempted temporary Auth-user fixture was blocked by the tool security layer. The UI still uses local trade execution until Phase 8C.2B.2.
 
@@ -96,9 +96,9 @@ The database schema and ACLs were verified. A dust-close guard migration preserv
 
 1. **Cashflow parity:** server staff direct income/payroll and selected completed-education modifiers are now included. Family income/upkeep/modifiers, investor equity/company modifiers, temporary buffs/events, prestige, taxes and tax arrears remain excluded. Tax handling remains separate and local-only; it is not deducted by this settlement RPC.
 2. **Other cloud economy actions:** rewards, achievement payouts, tax payments and legacy market/trading balance mutations still need server-authoritative RPCs or explicit cloud-mode restrictions. The passive cashflow loop alone does not make every game economy action authoritative.
-3. **Staff follow-ups:** headhunting and candidate search filters remain unfinished. Staff passive income/payroll, company and rent modifiers are now included in cashflow; fee, tax, XP and prestige effects are not yet integrated into their server-authoritative systems.
+3. **Staff follow-ups:** headhunting and candidate search filters remain unfinished. Staff passive income/payroll, company and rent modifiers are now included in cashflow; fee reductions from compliance staff are now included in crypto trades; staff tax, XP and prestige effects are not yet integrated into their server-authoritative systems.
 4. **Education workflow:** cashflow reads completed course records for company/staff/passive/rent modifiers. Course start, payment, timed completion, rush, cancellation/refund, XP and achievement RPCs still need implementation.
-5. **Trading/portfolio cutover:** server positions, trade ledger and atomic buy/sell RPC are now deployed (Phase 8C.2B.1). Browser integration, authoritative market refresh, full fee-modifier parity, local portfolio import, custom listings, server limit orders, bot/order-flow integration and OHLCV history remain unfinished. Server taxes/net-worth brackets must wait until the cloud portfolio is fully authoritative.
+5. **Trading/portfolio cutover:** server positions, trade ledger and atomic buy/sell RPC are now deployed (Phase 8C.2B.1). Browser integration, authoritative market refresh, full fee-modifier parity (education/investor/family/buffs), local portfolio import, custom listings, server limit orders, bot/order-flow integration and OHLCV history remain unfinished. Server taxes/net-worth brackets must wait until the cloud portfolio is fully authoritative.
 6. **Live browser E2E:** database-level smoke tests passed, but a real browser registration/login session, cross-tab save conflict, and end-to-end gameplay test have not yet been run.
 7. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
 
