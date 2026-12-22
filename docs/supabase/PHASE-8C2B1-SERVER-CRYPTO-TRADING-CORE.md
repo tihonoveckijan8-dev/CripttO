@@ -36,7 +36,7 @@ The client currently calculates commission from:
 
 V2 currently stores `order_opt`, staff roles, owned property catalog bonuses and completed education records. The RPC derives fee reductions from `order_opt`, `compliance` staff and owned-property `feeRed` catalog values. The V2 education table does not yet contain the catalog bonus values needed to calculate course fee reductions; investor, family and temporary-buff state are also not server-owned. The cloud UI must show the server-returned fee rate; do not treat the legacy local fee preview as authoritative.
 
-`cloud-auth.js` now exposes `getMarketSnapshot()`, `getCryptoState()` and `executeCryptoTrade()` wrappers. The browser still executes `Trading.execute()` locally, and the market snapshot is not yet hydrated into the exchange UI. This phase is a database/API foundation, not a completed cloud trading cutover.
+`cloud-auth.js` exposes `getMarketSnapshot()`, `getCryptoState()` and `executeCryptoTrade()` wrappers. The market snapshot is not yet hydrated into the exchange UI. As a safety guard, authenticated cloud sessions now fail closed at the trade submission handler, and the local market simulator, local bots and local limit-order fills are skipped in the cloud tick loop. Local-only profiles retain the existing local trading behavior. Cloud trading remains unavailable in the UI until the server-backed market/portfolio UI and server tax policy are complete.
 
 ## Verification
 
@@ -46,13 +46,18 @@ V2 currently stores `order_opt`, staff roles, owned property catalog bonuses and
 - New trade/position tables currently contain zero rows; no existing player portfolios were overwritten or imported.
 - Performance Advisor reports three unused indexes, including the new recent-trades index; this is expected before client reads are wired.
 - Security Advisor reports 15 authenticated SECURITY DEFINER endpoints: 14 pre-existing endpoints plus this intentionally exposed authenticated trade RPC. The new function checks `auth.uid()`, has empty `search_path`, and is not executable by anon/PUBLIC.
-- A rollback-only authenticated transaction test could not be completed in this tool session: the attempt to create a temporary Auth user was blocked before execution. Do not consider buy/sell, replay, or realized-PnL behavior end-to-end verified yet.
+- Latest direct database check: 33 migration-history rows; zero Auth users, zero crypto positions and zero crypto trades. ACL check: anon/PUBLIC cannot execute the trade RPC; authenticated can; authenticated cannot directly INSERT positions or trades.
+- Security Advisor currently reports 15 authenticated SECURITY DEFINER functions (14 pre-existing plus the intentional trade RPC), and four `rls_enabled_no_policy` informational findings on private market tables and the cashflow checkpoint table. Review whether these private-schema/checkpoint tables should retain policy-less RLS or have explicit internal access policies.
+- Performance Advisor reports three unused indexes, including the recent-trades index; expected before client reads are wired.
+- An authenticated end-to-end test cannot be performed while Auth has zero users and the temporary-user creation path is unavailable. Buy/sell, replay, realized-PnL and concurrent duplicate behavior remain unverified at runtime.
 
 ## Next implementation slice — Phase 8C.2B.2
 
 1. ~~Add cloud-auth methods for market snapshot, crypto state and trade RPC with UUID request IDs.~~ Done in `cloud-auth.js`; trade wrapper accepts an explicit request UUID for safe retry.
-2. Hydrate cloud market quotes, positions and trade history into the UI from server state.
-3. Route market buy/sell actions through the trade RPC; disable local execution, local bot fees and local limit-order fills for authenticated cloud users until their server equivalents exist.
-4. Display server fee/receipt values; refresh wallet, XP, positions and trade history after a successful trade.
-5. Define an explicit one-time import flow for local portfolios. Never silently overwrite or merge a cloud portfolio.
-6. Add authenticated integration tests for buy, sell, replay, insufficient funds, oversell, rounding and concurrent duplicate requests. Browser E2E remains separate.
+2. ~~Fail closed for cloud trading while the local simulator/bots/limit-order fills are disabled in cloud sessions.~~ Done in `script.js`; this is a safety gate, not the completed trading UI.
+3. Hydrate cloud market quotes, positions and trade history into the UI from server state.
+4. Route market buy/sell actions through the trade RPC only after server tax handling is specified and tested.
+5. Display server fee/receipt values; refresh wallet, XP, positions and trade history after a successful trade.
+6. Define an explicit one-time import flow for local portfolios. Never silently overwrite or merge a cloud portfolio.
+7. Complete fee modifier parity (education/investor/family/buffs), XP modifier parity, and server-side tax calculation/net-worth integration.
+8. Add authenticated integration tests for buy, sell, replay, insufficient funds, oversell, rounding and concurrent duplicate requests. Browser E2E remains separate.
