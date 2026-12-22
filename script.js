@@ -5035,7 +5035,7 @@
 
           const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
           const cloudMarketBanner = cloudMarketActive
-            ? `<div class="status-strip event-neu" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверные котировки активны</strong> — обновление каждые 5 секунд. Исторические графики и изменение за 24 часа пока не сохраняются сервером и не являются достоверной историей.</span></div><span class="status-disclaimer">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)}</span></div>`
+            ? `<div class="status-strip event-neu" id="cloud-market-banner" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверные котировки активны</strong> — обновление каждые 5 секунд. Исторические графики и изменение за 24 часа пока не сохраняются сервером и не являются достоверной историей.</span></div><span class="status-disclaimer" id="cloud-market-tick">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)}</span></div>`
             : '';
           return `
             ${cloudMarketBanner}
@@ -6807,6 +6807,10 @@
         patchTick() {
           Render.topbar();
           Render.updateTopControls();
+          const cloudMarketTick = document.getElementById('cloud-market-tick');
+          if (cloudMarketTick && window.AurumCloud?.snapshot?.().user) {
+            cloudMarketTick.textContent = `Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)}`;
+          }
 
           if (ui.activeTab === 'exchange') {
             const stripEl = document.getElementById('market-status-strip');
