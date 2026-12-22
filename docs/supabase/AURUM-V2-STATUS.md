@@ -18,7 +18,7 @@ Current public schema:
 - **17 RLS policies**.
 - **25 active asset catalog entries**.
 - **20 active business/upgrade catalog entries**.
-- **22 migration history entries**.
+- **23 migration history entries**.
 
 Auth signup bootstraps:
 - generic CRIPTO wallet: **2,000**;
@@ -37,7 +37,7 @@ The generic CRIPTO wallet and AURUM game wallet remain separate.
 - Business/upgrade catalog and server-side purchases.
 - Staff candidate generation, roster persistence, hire, fire, and training.
 - Idempotent wallet ledger receipts.
-- Limited server cashflow preview and settlement: company income, real-estate rent/upkeep, property upkeep and verified business/property modifiers; server-time accrual, 24-hour cap, zero-floor negative settlement, idempotent wallet-ledger receipts.
+- Server cashflow preview and settlement: company income, real-estate rent/upkeep, property upkeep, server-owned staff direct income/payroll and completed-education company/staff/passive/rent modifiers; server-time accrual, 24-hour cap, zero-floor negative settlement, idempotent wallet-ledger receipts.
 
 Staff generation is server-owned. Candidate generation is serialized through the player's progression row. Hiring checks role limits, level, staff capacity and funds. Hire/train/fire operations write ledger events. The staff implementation is a fresh V2 implementation based on the Phase 7 product contract; it is not a byte-for-byte restoration of the unavailable historical staff SQL files. Education-tier selection uses progression-weighted rolls. Server training cost is currently `max(2,500, current_salary × 1,000 × next_training_level)`; review this balance rule before launch.
 
@@ -73,10 +73,10 @@ The cashflow settlement API uses a `SECURITY INVOKER` wrapper in `public` and a 
 
 ## Remaining work — not production complete
 
-1. **Cashflow parity:** limited server settlement is deployed, but it is not formula parity with the local simulator. Staff direct income/payroll, education, family, investor equity, temporary buffs/events, prestige, taxes and tax arrears remain excluded. Tax handling remains separate and local-only; it is not deducted by this settlement RPC.
+1. **Cashflow parity:** server staff direct income/payroll and selected completed-education modifiers are now included. Family income/upkeep/modifiers, investor equity/company modifiers, temporary buffs/events, prestige, taxes and tax arrears remain excluded. Tax handling remains separate and local-only; it is not deducted by this settlement RPC.
 2. **Other cloud economy actions:** rewards, achievement payouts, tax payments and legacy market/trading balance mutations still need server-authoritative RPCs or explicit cloud-mode restrictions. The passive cashflow loop alone does not make every game economy action authoritative.
-3. **Staff follow-ups:** headhunting, candidate search filters, and server application of staff effects to passive income, rent, company income, fees, taxes and XP remain unfinished.
-4. **Education workflow:** the education table and purchase prerequisite checks exist; course purchase/completion RPCs still need implementation.
+3. **Staff follow-ups:** headhunting and candidate search filters remain unfinished. Staff passive income/payroll, company and rent modifiers are now included in cashflow; fee, tax, XP and prestige effects are not yet integrated into their server-authoritative systems.
+4. **Education workflow:** cashflow reads completed course records for company/staff/passive/rent modifiers. Course start, payment, timed completion, rush, cancellation/refund, XP and achievement RPCs still need implementation.
 5. **Legacy trading/market backend:** positions, orders, trades, market assets, tick scheduler and related private functions were not rebuilt in this AURUM V2 slice. The two historical wallet/market hardening migrations were intentionally skipped because their prerequisites are absent from the tracked SQL source.
 6. **Live browser E2E:** database-level smoke tests passed, but a real browser registration/login session, cross-tab save conflict, and end-to-end gameplay test have not yet been run.
 7. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
