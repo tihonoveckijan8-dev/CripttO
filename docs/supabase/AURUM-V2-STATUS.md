@@ -131,3 +131,8 @@ Deployed private tax accounts and append-only tax ledger, an internal idempotent
 ## Phase 8C.2B.7.1 — server tax accrual sources
 
 Connected server tax accrual to two authoritative transaction sources: positive realized crypto sell PnL and positive applied passive cashflow. A private server tax-rate resolver uses server-owned net-worth approximations and the tax modifiers already present in V2 (tax-structuring upgrade, tax-lawyer staff and completed tax education). Tax ledger writes occur atomically with source operations and use deterministic per-source idempotency keys. Family/investor/buff modifiers, property-sale gains, tax periods/overdue rules and cloud tax UI remain pending. The legacy 180-second tax cycle is not reinterpreted as real time. See PHASE-8C2B7-1-SERVER-TAX-ACCRUAL-SOURCES.md.
+
+
+## Phase 8C.2B.7.2 — property sale tax
+
+Server asset sales now accrue tax on positive realized gain for both real estate and property. The sale RPC preserves the recorded acquisition basis (including renovation costs), computes max(0, proceeds minus basis), and posts tax atomically before committing the sale receipt. Idempotent sale retries reuse the original receipt. Server tax period/overdue behavior remains pending a product decision about mapping the legacy 180 local game seconds to server wall-clock time. See PHASE-8C2B7-2-PROPERTY-SALE-TAX.md.
