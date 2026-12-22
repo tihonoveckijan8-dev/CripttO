@@ -132,6 +132,10 @@
     return callEconomyRpc('aurum_get_cashflow_preview');
   }
 
+  async function claimCashflow() {
+    return callEconomyRpc('aurum_claim_cashflow', { p_request_id: newRequestId() });
+  }
+
   async function purchaseAsset(assetType,assetId) {
     return callEconomyRpc('aurum_purchase_asset',{
       p_asset_type:assetType,p_asset_id:assetId,p_request_id:newRequestId()
@@ -281,6 +285,8 @@
     loadSave,
     saveSave,
     getEconomyState,
+    getCashflowPreview,
+    claimCashflow,
     purchaseAsset,
     purchaseBusinessItem,
     getStaffState,
