@@ -36,7 +36,7 @@ The client currently calculates commission from:
 
 V2 currently stores `order_opt`, staff roles, owned property catalog bonuses and completed education records. The RPC derives fee reductions from `order_opt`, `compliance` staff and owned-property `feeRed` catalog values. The V2 education table does not yet contain the catalog bonus values needed to calculate course fee reductions; investor, family and temporary-buff state are also not server-owned. The cloud UI must show the server-returned fee rate; do not treat the legacy local fee preview as authoritative.
 
-The browser still executes `Trading.execute()` locally, and the server market snapshot is not yet integrated into the exchange UI. This phase is a database foundation, not a completed cloud trading cutover.
+`cloud-auth.js` now exposes `getMarketSnapshot()`, `getCryptoState()` and `executeCryptoTrade()` wrappers. The browser still executes `Trading.execute()` locally, and the market snapshot is not yet hydrated into the exchange UI. This phase is a database/API foundation, not a completed cloud trading cutover.
 
 ## Verification
 
@@ -50,7 +50,7 @@ The browser still executes `Trading.execute()` locally, and the server market sn
 
 ## Next implementation slice — Phase 8C.2B.2
 
-1. Add cloud-auth methods for market snapshot, crypto state and trade RPC with UUID request IDs.
+1. ~~Add cloud-auth methods for market snapshot, crypto state and trade RPC with UUID request IDs.~~ Done in `cloud-auth.js`; trade wrapper accepts an explicit request UUID for safe retry.
 2. Hydrate cloud market quotes, positions and trade history into the UI from server state.
 3. Route market buy/sell actions through the trade RPC; disable local execution, local bot fees and local limit-order fills for authenticated cloud users until their server equivalents exist.
 4. Display server fee/receipt values; refresh wallet, XP, positions and trade history after a successful trade.
