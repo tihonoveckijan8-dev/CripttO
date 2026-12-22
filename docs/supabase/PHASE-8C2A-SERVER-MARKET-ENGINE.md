@@ -24,7 +24,7 @@ Scheduler:
 
 ## Market model port
 
-The SQL tick carries over the existing model equations and constants:
+The SQL tick carries over the existing model equations and constants. The slow base-price anchor is stored as double precision and updated without rounding, matching the browser calculation; only the live quote is rounded:
 
 | Component | Rule |
 |---|---|
@@ -80,5 +80,6 @@ During initial rollout, the first two function definitions had PostgreSQL numeri
 - `20261222102155_aurum_server_market_engine.sql`
 - `20261222102216_aurum_market_numeric_guard_fix.sql`
 - `20261222102305_aurum_market_engine_numeric_fix.sql`
+- `20261222102400_aurum_market_base_anchor_precision.sql`
 
-All three migrations are deployed to V2 and committed to `main`.
+All four migrations are deployed to V2 and committed to `main`.
