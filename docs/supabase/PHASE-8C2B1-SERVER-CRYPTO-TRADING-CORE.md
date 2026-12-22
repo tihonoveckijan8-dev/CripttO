@@ -21,7 +21,7 @@ The V2 database now has the first server-owned crypto trading layer:
 - Quantity rounded to 8 decimal places.
 - Gross, fee and cash movements rounded to cents.
 - Base commission: 0.35%.
-- The server currently applies the server-owned `order_opt` reduction (7% per level), a permanent multiplier floor of 0.14, and a minimum commission floor of 0.04%.
+- The server applies the server-owned `order_opt` reduction (7% per level), compliance staff reduction (9% per employee), and fee reductions on owned property catalog bonuses. The permanent multiplier floor is 0.14 and the minimum commission is 0.04%. Education, investor, family and temporary-buff reductions remain excluded because their authoritative bonus data is not yet available in V2.
 - Buy fee is included in average acquisition cost.
 - Sell fee is deducted from proceeds; realized PnL is net proceeds minus average acquisition cost for the sold quantity.
 - Full-close rounding tolerance matches the client intent; partial sales below $0.01 are rejected, while a full close can dispose of a sub-cent dust position. Zero-cent full-close receipts are allowed in the trade ledger, and zero-delta `crypto_sell` entries are explicitly allowed in the wallet ledger.
@@ -34,17 +34,17 @@ The client currently calculates commission from:
 - `order_opt` upgrade;
 - staff, investor, education, property, family and temporary-buff reductions.
 
-Only `order_opt` and completed education/business/staff state have partial server representations; the V2 staff economy helper does not currently expose the client's fee-reduction total, and investor/family/buff state is not server-owned. Therefore this first RPC intentionally applies only the server-owned `order_opt` component. The cloud UI must show the server-returned fee rate; do not treat the legacy local fee preview as authoritative.
+V2 currently stores `order_opt`, staff roles, owned property catalog bonuses and completed education records. The RPC derives fee reductions from `order_opt`, `compliance` staff and owned-property `feeRed` catalog values. The V2 education table does not yet contain the catalog bonus values needed to calculate course fee reductions; investor, family and temporary-buff state are also not server-owned. The cloud UI must show the server-returned fee rate; do not treat the legacy local fee preview as authoritative.
 
 The browser still executes `Trading.execute()` locally, and the server market snapshot is not yet integrated into the exchange UI. This phase is a database foundation, not a completed cloud trading cutover.
 
 ## Verification
 
-- Both migrations were accepted by the V2 database.
+- The trading-core and rounding-guard migrations were accepted by V2; two follow-up migrations extended server-owned fee modifiers and hardened JSON numeric extraction.
 - RLS enabled on both new tables.
 - ACL query confirmed: anon cannot SELECT positions; authenticated can SELECT; authenticated cannot INSERT; anon cannot execute trade RPC; authenticated can execute trade RPC.
 - New trade/position tables currently contain zero rows; no existing player portfolios were overwritten or imported.
-- Performance Advisor reports only the new recent-trades index as unused (expected before client reads are wired).
+- Performance Advisor reports three unused indexes, including the new recent-trades index; this is expected before client reads are wired.
 - Security Advisor reports 15 authenticated SECURITY DEFINER endpoints: 14 pre-existing endpoints plus this intentionally exposed authenticated trade RPC. The new function checks `auth.uid()`, has empty `search_path`, and is not executable by anon/PUBLIC.
 - A rollback-only authenticated transaction test could not be completed in this tool session: the attempt to create a temporary Auth user was blocked before execution. Do not consider buy/sell, replay, or realized-PnL behavior end-to-end verified yet.
 
