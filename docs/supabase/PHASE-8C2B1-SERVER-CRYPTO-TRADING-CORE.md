@@ -1,0 +1,58 @@
+# Phase 8C.2B.1 — server crypto trading core
+
+Date: 2026-12-22  
+Project: `CRIPTO-AURUM-V2` (`hjxradulaovqkkfdggfd`)
+
+## Scope delivered
+
+The V2 database now has the first server-owned crypto trading layer:
+
+- `public.aurum_crypto_positions`: one row per user/ticker, quantity to 8 decimals, average all-in acquisition cost.
+- `public.aurum_crypto_trades`: immutable buy/sell receipts with request UUID idempotency, execution price, gross, fee, net amount and realized PnL.
+- `public.aurum_execute_crypto_trade(ticker, side, quantity, request_id)`: atomic market buy/sell against the server market quote.
+- Wallet cash and positions are changed in the same database transaction.
+- Every trade writes a corresponding `aurum_wallet_ledger` entry (`crypto_buy` / `crypto_sell`).
+- XP is awarded server-side using the existing progression helper and the client's base buy/sell XP equations.
+- Authenticated users can SELECT only their own positions/trades. Direct client INSERT/UPDATE/DELETE is revoked. The trade RPC is authenticated-only, checks `auth.uid()`, uses an empty `search_path`, and does not accept a client-supplied price or fee.
+
+## Accounting rules currently enforced
+
+- Server quote: `private.aurum_market_assets.current_price`.
+- Quantity rounded to 8 decimal places.
+- Gross, fee and cash movements rounded to cents.
+- Base commission: 0.35%.
+- The server currently applies the server-owned `order_opt` reduction (7% per level), a permanent multiplier floor of 0.14, and a minimum commission floor of 0.04%.
+- Buy fee is included in average acquisition cost.
+- Sell fee is deducted from proceeds; realized PnL is net proceeds minus average acquisition cost for the sold quantity.
+- Full-close rounding tolerance matches the client intent; partial sales below $0.01 are rejected, while a full close can dispose of a sub-cent dust position.
+- Buy XP: clamp(floor(sqrt(gross) × 0.45), 2, 140).
+- Sell XP: clamp(floor(sqrt(gross) × 0.4) + positive-PnL bonus, 2, 180); positive-PnL bonus is min(80, floor(sqrt(realized PnL) × 0.5)).
+
+## Audit findings that constrain the cutover
+
+The client currently calculates commission from:
+- `order_opt` upgrade;
+- staff, investor, education, property, family and temporary-buff reductions.
+
+Only `order_opt` and completed education/business/staff state have partial server representations; the V2 staff economy helper does not currently expose the client's fee-reduction total, and investor/family/buff state is not server-owned. Therefore this first RPC intentionally applies only the server-owned `order_opt` component. The cloud UI must show the server-returned fee rate; do not treat the legacy local fee preview as authoritative.
+
+The browser still executes `Trading.execute()` locally, and the server market snapshot is not yet integrated into the exchange UI. This phase is a database foundation, not a completed cloud trading cutover.
+
+## Verification
+
+- Both migrations were accepted by the V2 database.
+- RLS enabled on both new tables.
+- ACL query confirmed: anon cannot SELECT positions; authenticated can SELECT; authenticated cannot INSERT; anon cannot execute trade RPC; authenticated can execute trade RPC.
+- New trade/position tables currently contain zero rows; no existing player portfolios were overwritten or imported.
+- Performance Advisor reports only the new recent-trades index as unused (expected before client reads are wired).
+- Security Advisor reports 15 authenticated SECURITY DEFINER endpoints: 14 pre-existing endpoints plus this intentionally exposed authenticated trade RPC. The new function checks `auth.uid()`, has empty `search_path`, and is not executable by anon/PUBLIC.
+- A rollback-only authenticated transaction test could not be completed in this tool session: the attempt to create a temporary Auth user was blocked before execution. Do not consider buy/sell, replay, or realized-PnL behavior end-to-end verified yet.
+
+## Next implementation slice — Phase 8C.2B.2
+
+1. Add cloud-auth methods for market snapshot, crypto state and trade RPC with UUID request IDs.
+2. Hydrate cloud market quotes, positions and trade history into the UI from server state.
+3. Route market buy/sell actions through the trade RPC; disable local execution, local bot fees and local limit-order fills for authenticated cloud users until their server equivalents exist.
+4. Display server fee/receipt values; refresh wallet, XP, positions and trade history after a successful trade.
+5. Define an explicit one-time import flow for local portfolios. Never silently overwrite or merge a cloud portfolio.
+6. Add authenticated integration tests for buy, sell, replay, insufficient funds, oversell, rounding and concurrent duplicate requests. Browser E2E remains separate.
