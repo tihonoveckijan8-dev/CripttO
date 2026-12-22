@@ -116,3 +116,8 @@ The old `CRIPTO` project remains untouched and is the rollback/reference source.
 ## Phase 8C.2B.4 — lifetime crypto aggregates
 
 Deployed `aurum_get_crypto_aggregates()` as a read-only SECURITY INVOKER RPC. It uses the authenticated user's RLS-filtered trade rows and returns lifetime trade counts, buy/sell volume, gross volume, fees, realized PnL and win/loss/breakeven sell counts. The browser now uses lifetime server realized PnL in the cloud portfolio summary; the activity list remains limited to the latest 100 receipts. ACL/function properties and a zero-row JWT-subject fixture were verified. There are still no real Auth users or trade rows, so live non-zero aggregates and browser E2E remain untested. Server tax/net-worth accounting and fee/XP modifier parity are still outstanding; cloud trading remains blocked.
+
+
+## Phase 8C.2B.5 — tax/net-worth source audit
+
+Audited the current client tax contract and documented the port requirements in `PHASE-8C2B5-TAX-NET-WORTH-AUDIT.md`. Existing client behavior taxes positive realized crypto PnL, positive real-estate/property sale gains and positive net passive operating income; tax rate depends on net-worth brackets plus upgrade/staff/education/family modifiers. The current 180-second game-time cycle, 15% overdue penalty and 18% overdue passive-income reduction cannot be moved as-is because server cashflow uses real time. Server tax tables, payments, arrears, family/investor/buff state and complete net-worth accounting are not yet implemented. This phase is an audit/specification only; no tax behavior was switched on in cloud mode.
