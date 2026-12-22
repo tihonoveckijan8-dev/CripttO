@@ -192,6 +192,13 @@
     }
   }
 
+  async function setTaxAutoPay(enabled) {
+    if (!state.client || !state.user) return {ok:false,error:'Нет активной облачной сессии.'};
+    const {data,error}=await state.client.rpc('aurum_set_tax_auto_pay',{p_enabled:Boolean(enabled)});
+    if (error) return {ok:false,error:normalizeError(error)};
+    return {ok:true,data};
+  }
+
   async function getTaxState() {
     if (!state.client || !state.user) return {ok:false,error:'Нет активной облачной сессии.'};
     const {data,error}=await state.client.rpc('aurum_get_tax_state');
