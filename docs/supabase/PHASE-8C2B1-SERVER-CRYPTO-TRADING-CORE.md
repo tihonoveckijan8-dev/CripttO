@@ -24,7 +24,7 @@ The V2 database now has the first server-owned crypto trading layer:
 - The server currently applies the server-owned `order_opt` reduction (7% per level), a permanent multiplier floor of 0.14, and a minimum commission floor of 0.04%.
 - Buy fee is included in average acquisition cost.
 - Sell fee is deducted from proceeds; realized PnL is net proceeds minus average acquisition cost for the sold quantity.
-- Full-close rounding tolerance matches the client intent; partial sales below $0.01 are rejected, while a full close can dispose of a sub-cent dust position.
+- Full-close rounding tolerance matches the client intent; partial sales below $0.01 are rejected, while a full close can dispose of a sub-cent dust position. Zero-cent full-close receipts are allowed in the trade ledger, and zero-delta `crypto_sell` entries are explicitly allowed in the wallet ledger.
 - Buy XP: clamp(floor(sqrt(gross) × 0.45), 2, 140).
 - Sell XP: clamp(floor(sqrt(gross) × 0.4) + positive-PnL bonus, 2, 180); positive-PnL bonus is min(80, floor(sqrt(realized PnL) × 0.5)).
 
