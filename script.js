@@ -4545,7 +4545,7 @@
         },
 
         updateTopControls() {
-          const paused = state.market.paused;
+          const paused = state.market.paused && !window.AurumCloud?.snapshot?.().user;
           const topBtn = document.getElementById('top-pause-btn');
           if (topBtn) {
             topBtn.className = `icon-btn ${paused ? 'paused' : 'live'}`;
@@ -4780,7 +4780,8 @@
 
         renderStatusStripHtml() {
           const ev = state.market.event;
-          const paused = state.market.paused;
+          const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
+          const paused = state.market.paused && !cloudMarketActive;
           if (paused) {
             return {
               cls: 'status-strip',
@@ -5029,7 +5030,12 @@
             { id: 'all', label: 'Всё' }
           ];
 
+          const cloudMarketActive = Boolean(window.AurumCloud?.snapshot?.().user);
+          const cloudMarketBanner = cloudMarketActive
+            ? `<div class="status-strip event-neu" role="status"><div class="status-left"><span class="status-dot gold"></span><span><strong>Серверные котировки активны</strong> — обновление каждые 5 секунд. Исторические графики и изменение за 24 часа пока не сохраняются сервером и не являются достоверной историей.</span></div><span class="status-disclaimer">Тик ${Utils.fmtCompact(cloudMarketStatus.tickCount)}</span></div>`
+            : '';
           return `
+            ${cloudMarketBanner}
             <div class="ticker-bar" id="ticker-bar" aria-label="Котировки рынка">${Render.tickerBarHtml()}</div>
             <div class="${strip.cls}" id="market-status-strip">${strip.html}</div>
             <div id="ex-bots-slot">${Render.exchangeBotsBarHtml()}</div>
@@ -11525,6 +11531,96 @@
       let cloudEconomyLoading = false;
       let cloudCashflowClaimInFlight = false;
       let cloudLocalStateBackup = null;
+      let cloudMarketSyncInFlight = false;
+      let cloudMarketTimer = null;
+      let cloudMarketStatus = { updatedAt: 0, serverTime: null, tickCount: 0, error: '' };
+
+      async function syncCloudMarketSnapshot(notify = false) {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) return { ok: false, error: 'Нет облачной сессии.' };
+        if (cloudMarketSyncInFlight) return { ok: false, busy: true };
+        cloudMarketSyncInFlight = true;
+        const userId = cloud.user.id;
+        try {
+          const result = await window.AurumCloud.getMarketSnapshot();
+          if (window.AurumCloud?.snapshot?.().user?.id !== userId) return { ok: false, stale: true };
+          if (!result?.ok || !result.data || !Array.isArray(result.data.assets)) {
+            const message = result?.error || 'Сервер вернул некорректный снимок рынка.';
+            cloudMarketStatus.error = message;
+            if (notify) Render.toast('Серверный рынок', message, 'error');
+            return { ok: false, error: message };
+          }
+
+          const data = result.data;
+          let applied = 0;
+          for (const asset of data.assets) {
+            const ticker = String(asset.ticker || '').toUpperCase();
+            const coin = Market.getCoin(ticker);
+            const price = Number(asset.price);
+            if (!coin || !Number.isFinite(price) || price <= 0) continue;
+            const previousPrice = Number(asset.previous_price);
+            const initialPrice = Number(asset.initial_price);
+            const volatility = Number(asset.volatility);
+            const supply = Number(asset.supply);
+            const volume24h = Number(asset.volume_24h);
+            coin.price = price;
+            if (Number.isFinite(previousPrice) && previousPrice > 0) coin.prevPrice = previousPrice;
+            if (Number.isFinite(initialPrice) && initialPrice > 0) coin.initialPrice = initialPrice;
+            if (Number.isFinite(volatility) && volatility > 0) coin.vol = Utils.clamp(volatility, 0.0015, 0.02);
+            if (Number.isFinite(supply) && supply > 0) coin.supply = supply;
+            if (Number.isFinite(volume24h) && volume24h >= 0) coin.vol24h = volume24h;
+            applied++;
+          }
+          if (!applied) {
+            const message = 'В серверном снимке нет известных активов.';
+            cloudMarketStatus.error = message;
+            if (notify) Render.toast('Серверный рынок', message, 'error');
+            return { ok: false, error: message };
+          }
+
+          state.market.tickCount = Math.max(0, Math.floor(Number(data.tick_count) || 0));
+          const event = data.event;
+          if (event && typeof event === 'object' && Number(event.remainingSec) > 0) {
+            state.market.event = {
+              title: String(event.title || 'Рыночное событие').slice(0, 60),
+              desc: String(event.desc || '').slice(0, 140),
+              targets: event.targets === 'ALL' ? 'ALL' : (Array.isArray(event.targets) ? event.targets.slice(0, 20) : 'ALL'),
+              drift: Number.isFinite(Number(event.drift)) ? Utils.clamp(Number(event.drift), -0.005, 0.005) : 0,
+              volMult: Number.isFinite(Number(event.volMult)) ? Utils.clamp(Number(event.volMult), 0.5, 2) : 1,
+              tone: ['pos', 'neg', 'neu'].includes(event.tone) ? event.tone : 'neu',
+              remainingSec: Utils.clamp(Math.floor(Number(event.remainingSec)), 1, 120)
+            };
+          } else {
+            state.market.event = null;
+          }
+
+          cloudMarketStatus = {
+            updatedAt: Date.now(),
+            serverTime: data.server_time || null,
+            tickCount: state.market.tickCount,
+            error: ''
+          };
+          Render.patchTick();
+          return { ok: true, assets: applied, tickCount: state.market.tickCount };
+        } catch (err) {
+          const message = String(err?.message || err || 'Ошибка синхронизации серверного рынка');
+          cloudMarketStatus.error = message;
+          if (notify) Render.toast('Серверный рынок', message, 'error');
+          return { ok: false, error: message };
+        } finally {
+          cloudMarketSyncInFlight = false;
+        }
+      }
+
+      function startCloudMarketPolling() {
+        if (cloudMarketTimer) clearInterval(cloudMarketTimer);
+        cloudMarketTimer = null;
+        if (!window.AurumCloud?.snapshot?.().user) return;
+        void syncCloudMarketSnapshot(false);
+        cloudMarketTimer = setInterval(() => {
+          if (window.AurumCloud?.snapshot?.().user) void syncCloudMarketSnapshot(false);
+        }, 5000);
+      }
 
       async function loadServerEconomy(notify = false) {
         const cloud = window.AurumCloud?.snapshot?.();
@@ -11736,6 +11832,9 @@
         cloudEconomyReady = false;
         TickLoop.resetAccumulators();
         if (!cloud?.user) {
+          if (cloudMarketTimer) clearInterval(cloudMarketTimer);
+          cloudMarketTimer = null;
+          cloudMarketStatus = { updatedAt: 0, serverTime: null, tickCount: 0, error: '' };
           if (cloudLocalStateBackup) {
             state = cloudLocalStateBackup;
             ui.lastBalance = state.player.balance;
@@ -11747,6 +11846,7 @@
         setTimeout(() => {
           void loadServerEconomy(false).then(async (loaded) => {
             if (loaded?.ok) await claimServerCashflow(false);
+            startCloudMarketPolling();
             Render.all();
           });
         }, 0);
@@ -11760,6 +11860,7 @@
             await loadCloudSave(false);
             const economyLoaded = await loadServerEconomy(false);
             if (economyLoaded?.ok) await claimServerCashflow(false);
+            startCloudMarketPolling();
             Render.all();
           }
         }).catch((err) => console.warn('AURUM cloud init error:', err));
