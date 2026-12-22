@@ -126,3 +126,8 @@ Audited the current client tax contract and documented the port requirements in 
 ## Phase 8C.2B.6 — server tax account and payment foundation
 
 Deployed private tax accounts and append-only tax ledger, an internal idempotent tax-posting helper, authenticated tax-state and payment RPCs, and wallet-ledger integration for tax payments. Added `AurumCloud.getTaxState()` and `AurumCloud.payTaxes(requestId)` wrappers. Tax tables are private with RLS and no direct anon/authenticated table privileges; helper EXECUTE is revoked from public roles. Public payment/state endpoints are SECURITY DEFINER with empty search_path and explicit auth.uid checks, authenticated-only grants. The read-state RPC was smoke-tested with a transaction-scoped JWT subject; payment/accrual integration could not be exercised because the project currently has zero Auth users and FK correctly rejects a synthetic UUID. No tax accrual source, period scheduler, penalties, rate calculation or browser UI is enabled yet. See `PHASE-8C2B6-SERVER-TAX-ACCOUNT-PAYMENTS.md`.
+
+
+## Phase 8C.2B.7.1 — server tax accrual sources
+
+Connected server tax accrual to two authoritative transaction sources: positive realized crypto sell PnL and positive applied passive cashflow. A private server tax-rate resolver uses server-owned net-worth approximations and the tax modifiers already present in V2 (tax-structuring upgrade, tax-lawyer staff and completed tax education). Tax ledger writes occur atomically with source operations and use deterministic per-source idempotency keys. Family/investor/buff modifiers, property-sale gains, tax periods/overdue rules and cloud tax UI remain pending. The legacy 180-second tax cycle is not reinterpreted as real time. See PHASE-8C2B7-1-SERVER-TAX-ACCRUAL-SOURCES.md.
