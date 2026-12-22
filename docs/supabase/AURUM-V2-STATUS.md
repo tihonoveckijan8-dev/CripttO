@@ -45,7 +45,7 @@ Staff generation is server-owned. Candidate generation is serialized through the
 
 `cloud-auth.js` points to the V2 Supabase URL and publishable key, exposes `claimCashflow()`, and contains no service-role or secret key. For signed-in cloud sessions, `script.js` claims server cashflow at login and every 60 seconds; local passive wallet/tax mutation is bypassed for that cloud session.
 
-Commit: `920c1e5e5ccc368a17747c1a754f8fd13442c1a0`.
+Relevant client commits: `84e23f9797ffc7d299a8c79c574e3287ff9627b0` (`cloud-auth.js`), `c23b69dd8860b84f27988b43e2ceb16e34bce8c5` and `708430104a39ebea719f9b9b73c8a3d27f80b1a8` (`script.js`).
 
 Existing accounts from the old Supabase project were not migrated. Players must register again against V2 unless a separate identity/data migration is designed later.
 
