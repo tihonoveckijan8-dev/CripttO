@@ -78,7 +78,7 @@ The cashflow settlement API uses a `SECURITY INVOKER` wrapper in `public` and a 
 
 ## Phase 8C.2 — crypto market/portfolio audit
 
-The client portfolio and trade accounting contract is documented in `PHASE-8C2-CRYPTO-MARKET-AUDIT.md`. V2 still has no crypto position or trade tables. Cloud saves intentionally contain only profile/preferences; the browser trading path still mutates local cash/positions. Crypto trading, total-net-worth tax brackets and investor eligibility are therefore not yet server-authoritative in cloud mode.
+The client portfolio and trade accounting contract is documented in `PHASE-8C2-CRYPTO-MARKET-AUDIT.md`. Cloud saves intentionally contain only profile/preferences; the browser trading path had remained local.
 
 ## Phase 8C.2A — server market engine
 
@@ -86,13 +86,19 @@ Deployed in V2 and documented in `PHASE-8C2A-SERVER-MARKET-ENGINE.md`. The serve
 
 The random source is PostgreSQL's PRNG using the same Box–Muller/clamped-normal method, so formula/distribution parity is preserved but exact per-tick random sequences are not identical to browser `Math.random()`. The slow base-price anchor now uses double precision and is not rounded, matching the client calculation. The global market does not follow an individual player's local game-speed multiplier. Custom coin listing, bot/order-flow integration, OHLCV/history persistence and browser cutover remain future work. No player wallet or portfolio rows were changed.
 
+## Phase 8C.2B.1 — server crypto trading core
+
+Deployed the first server-owned trading database layer and documented it in `PHASE-8C2B1-SERVER-CRYPTO-TRADING-CORE.md`. V2 now has user-owned crypto positions, an idempotent trade ledger, and an authenticated atomic market buy/sell RPC that uses server quotes, updates the AURUM wallet and position together, writes the wallet ledger, and awards base trade XP through server progression. The server currently applies only the `order_opt` fee reduction because the remaining client fee modifiers are not fully server-owned yet.
+
+The database schema and ACLs were verified. Functional buy/sell/replay tests and browser integration are not yet verified; the attempted temporary Auth-user fixture was blocked by the tool security layer. The UI still uses local trade execution until Phase 8C.2B.2.
+
 ## Remaining work — not production complete
 
 1. **Cashflow parity:** server staff direct income/payroll and selected completed-education modifiers are now included. Family income/upkeep/modifiers, investor equity/company modifiers, temporary buffs/events, prestige, taxes and tax arrears remain excluded. Tax handling remains separate and local-only; it is not deducted by this settlement RPC.
 2. **Other cloud economy actions:** rewards, achievement payouts, tax payments and legacy market/trading balance mutations still need server-authoritative RPCs or explicit cloud-mode restrictions. The passive cashflow loop alone does not make every game economy action authoritative.
 3. **Staff follow-ups:** headhunting and candidate search filters remain unfinished. Staff passive income/payroll, company and rent modifiers are now included in cashflow; fee, tax, XP and prestige effects are not yet integrated into their server-authoritative systems.
 4. **Education workflow:** cashflow reads completed course records for company/staff/passive/rent modifiers. Course start, payment, timed completion, rush, cancellation/refund, XP and achievement RPCs still need implementation.
-5. **Trading/portfolio backend:** the global starter-asset market and tick scheduler are deployed, but crypto positions, orders, trade ledger, atomic buy/sell RPCs, custom listings, bot/order-flow integration and OHLCV history are not yet implemented. The browser trading path remains local and must be cut over before server taxes/net-worth brackets can be enabled.
+5. **Trading/portfolio cutover:** server positions, trade ledger and atomic buy/sell RPC are now deployed (Phase 8C.2B.1). Browser integration, authoritative market refresh, full fee-modifier parity, local portfolio import, custom listings, server limit orders, bot/order-flow integration and OHLCV history remain unfinished. Server taxes/net-worth brackets must wait until the cloud portfolio is fully authoritative.
 6. **Live browser E2E:** database-level smoke tests passed, but a real browser registration/login session, cross-tab save conflict, and end-to-end gameplay test have not yet been run.
 7. **Auth launch settings:** configure and verify email confirmation, password policy, redirect URLs and leaked-password protection before public launch.
 
