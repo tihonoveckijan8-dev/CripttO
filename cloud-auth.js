@@ -175,6 +175,20 @@
     return {...result,requestId,receipt:result.data};
   }
 
+  async function getTaxState() {
+    if (!state.client || !state.user) return {ok:false,error:'Нет активной облачной сессии.'};
+    const {data,error}=await state.client.rpc('aurum_get_tax_state');
+    if (error) return {ok:false,error:normalizeError(error)};
+    return {ok:true,data};
+  }
+
+  async function payTaxes(requestId=newRequestId()) {
+    if (!requestId) return {ok:false,error:'Не удалось создать ID операции.'};
+    const result=await callEconomyRpc('aurum_pay_taxes',{p_request_id:requestId});
+    if (!result.ok) return {...result,requestId};
+    return {...result,requestId,receipt:result.data};
+  }
+
   async function claimCashflow() {
     return callEconomyRpc('aurum_claim_cashflow', { p_request_id: newRequestId() });
   }
@@ -333,6 +347,8 @@
     getCryptoState,
     executeCryptoTrade,
     claimCashflow,
+    getTaxState,
+    payTaxes,
     purchaseAsset,
     purchaseBusinessItem,
     getStaffState,
