@@ -11291,6 +11291,9 @@
         },
         step() {
           TickLoop.realSec += 1;
+          if (cloudEconomyReady && TickLoop.realSec % 60 === 0) {
+            void claimServerCashflow(false);
+          }
 
           if (!state.market.paused) {
             const steps = state.prefs.speed || 1;
@@ -11312,36 +11315,40 @@
               if (Economy.tickBuffs()) buffChanged = true;
               Family.tick();
 
-              // Accumulate fractional passive cash & tax cleanly without losing sub-cent sums
-              const pb = Economy.getPassiveBreakdown();
-              if (pb.netBeforeTax !== 0) {
-                TickLoop.cashFrac += pb.netBeforeTax;
-                const wholeCents = Math.trunc(TickLoop.cashFrac * 100) / 100;
-                if (wholeCents !== 0) {
-                  TickLoop.cashFrac -= wholeCents;
-                  if (wholeCents > 0) {
-                    state.player.balance = Utils.roundMoney(state.player.balance + wholeCents);
-                    state.stats.totalPassiveEarned = Utils.roundMoney(state.stats.totalPassiveEarned + wholeCents);
-                  } else {
-                    // Never allow negative balance from payroll
-                    state.player.balance = Math.max(0, Utils.roundMoney(state.player.balance + wholeCents));
+              // Cloud accounts settle supported passive cashflow on the server.
+              // Local passive balance/tax mutation remains active only for local-only profiles.
+              const cloudCashflowActive = Boolean(window.AurumCloud?.snapshot?.().user && cloudEconomyReady);
+              if (!cloudCashflowActive) {
+                const pb = Economy.getPassiveBreakdown();
+                if (pb.netBeforeTax !== 0) {
+                  TickLoop.cashFrac += pb.netBeforeTax;
+                  const wholeCents = Math.trunc(TickLoop.cashFrac * 100) / 100;
+                  if (wholeCents !== 0) {
+                    TickLoop.cashFrac -= wholeCents;
+                    if (wholeCents > 0) {
+                      state.player.balance = Utils.roundMoney(state.player.balance + wholeCents);
+                      state.stats.totalPassiveEarned = Utils.roundMoney(state.stats.totalPassiveEarned + wholeCents);
+                    } else {
+                      // Never allow negative balance from payroll
+                      state.player.balance = Math.max(0, Utils.roundMoney(state.player.balance + wholeCents));
+                    }
                   }
                 }
-              }
 
-              if (pb.taxPerSec > 0) {
-                TickLoop.taxFrac += pb.taxPerSec;
-                const wholeTax = Math.floor(TickLoop.taxFrac * 100) / 100;
-                if (wholeTax >= 0.01) {
-                  TickLoop.taxFrac -= wholeTax;
-                  Taxes.accrue(wholeTax, 'passive');
+                if (pb.taxPerSec > 0) {
+                  TickLoop.taxFrac += pb.taxPerSec;
+                  const wholeTax = Math.floor(TickLoop.taxFrac * 100) / 100;
+                  if (wholeTax >= 0.01) {
+                    TickLoop.taxFrac -= wholeTax;
+                    Taxes.accrue(wholeTax, 'passive');
+                  }
                 }
-              }
 
-              const beforeCycle = state.taxes.nextCycleSec;
-              Taxes.tickCycle();
-              if (state.taxes.nextCycleSec > beforeCycle || state.taxes.overdue !== prevOverdue) {
-                taxCycleChanged = true;
+                const beforeCycle = state.taxes.nextCycleSec;
+                Taxes.tickCycle();
+                if (state.taxes.nextCycleSec > beforeCycle || state.taxes.overdue !== prevOverdue) {
+                  taxCycleChanged = true;
+                }
               }
             }
 
@@ -11501,6 +11508,7 @@
 
       let cloudEconomyReady = false;
       let cloudEconomyLoading = false;
+      let cloudCashflowClaimInFlight = false;
       let cloudLocalStateBackup = null;
 
       async function loadServerEconomy(notify = false) {
@@ -11570,6 +11578,45 @@
           return {ok:false,error:message};
         } finally {
           cloudEconomyLoading = false;
+        }
+      }
+
+      async function claimServerCashflow(notify = false) {
+        if (!cloudEconomyReady || !window.AurumCloud?.snapshot?.().user) {
+          return { ok: false, error: 'Серверная экономика ещё не готова.' };
+        }
+        if (cloudCashflowClaimInFlight) return { ok: false, busy: true };
+        cloudCashflowClaimInFlight = true;
+        try {
+          const result = await window.AurumCloud.claimCashflow();
+          if (!result?.ok || !result.data?.ok) {
+            const message = result?.error || result?.data?.error || 'Сервер не подтвердил начисление.';
+            if (notify) Render.toast('Серверный денежный поток', Utils.escapeHtml(message), 'error');
+            return result || { ok: false, error: message };
+          }
+          const receipt = result.data;
+          const appliedDelta = Number(receipt.applied_delta || 0);
+          state.player.balance = Number(receipt.cash || 0);
+          ui.lastBalance = state.player.balance;
+          if (appliedDelta > 0) {
+            state.stats.totalPassiveEarned = Utils.roundMoney(state.stats.totalPassiveEarned + appliedDelta);
+          }
+          if (notify && appliedDelta !== 0) {
+            Render.toast(
+              'Серверный денежный поток',
+              (appliedDelta > 0 ? 'Начислено ' : 'Списано ') + Utils.fmtMoney(Math.abs(appliedDelta)) +
+                '. Баланс подтверждён Supabase.',
+              appliedDelta > 0 ? 'success' : 'warn'
+            );
+          }
+          Render.patchTick();
+          return { ok: true, data: receipt };
+        } catch (err) {
+          const message = String(err?.message || err || 'Ошибка начисления');
+          if (notify) Render.toast('Серверный денежный поток', Utils.escapeHtml(message), 'error');
+          return { ok: false, error: message };
+        } finally {
+          cloudCashflowClaimInFlight = false;
         }
       }
 
@@ -11667,8 +11714,8 @@
 
       window.addEventListener('aurum:auth-changed', () => {
         const cloud = window.AurumCloud?.snapshot?.();
+        cloudEconomyReady = false;
         if (!cloud?.user) {
-          cloudEconomyReady = false;
           if (cloudLocalStateBackup) {
             state = cloudLocalStateBackup;
             ui.lastBalance = state.player.balance;
@@ -11677,7 +11724,12 @@
           }
           return;
         }
-        setTimeout(() => { void loadServerEconomy(false).then(() => Render.all()); }, 0);
+        setTimeout(() => {
+          void loadServerEconomy(false).then(async (loaded) => {
+            if (loaded?.ok) await claimServerCashflow(false);
+            Render.all();
+          });
+        }, 0);
       });
 
       // Bootstrap
@@ -11686,7 +11738,8 @@
         window.AurumCloud?.init?.().then(async () => {
           if (window.AurumCloud?.snapshot?.().user) {
             await loadCloudSave(false);
-            await loadServerEconomy(false);
+            const economyLoaded = await loadServerEconomy(false);
+            if (economyLoaded?.ok) await claimServerCashflow(false);
             Render.all();
           }
         }).catch((err) => console.warn('AURUM cloud init error:', err));
