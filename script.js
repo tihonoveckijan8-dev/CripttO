@@ -2321,6 +2321,10 @@
           const totalAssets = assetsValue + realEstateValue + propertyValue;
           const balance = state.player.balance;
           const netWorth = balance + totalAssets;
+          const cloudSession = Boolean(window.AurumCloud?.snapshot?.().user);
+          const realizedPnl = cloudSession
+            ? state.trades.reduce((sum, trade) => sum + (trade.side === 'sell' && Number.isFinite(trade.realizedPnl) ? trade.realizedPnl : 0), 0)
+            : state.stats.realizedPnl;
           return {
             balance,
             assetsValue,
@@ -2330,7 +2334,7 @@
             invested,
             unrealizedPnl,
             unrealizedPct,
-            realizedPnl: state.stats.realizedPnl,
+            realizedPnl,
             netWorth
           };
         },
@@ -11543,6 +11547,71 @@
       let cloudMarketTimer = null;
       let cloudMarketStatus = { updatedAt: 0, serverTime: null, tickCount: 0, error: '' };
 
+      let cloudCryptoStateLoading = false;
+      let cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, error: '' };
+
+      async function loadServerCryptoState(notify = false) {
+        const cloud = window.AurumCloud?.snapshot?.();
+        if (!cloud?.user) return { ok: false, error: 'Нет облачной сессии.' };
+        if (cloudCryptoStateLoading) return { ok: false, busy: true };
+        cloudCryptoStateLoading = true;
+        const userId = cloud.user.id;
+        try {
+          const result = await window.AurumCloud.getCryptoState();
+          if (window.AurumCloud?.snapshot?.().user?.id !== userId) return { ok: false, stale: true };
+          if (!result?.ok || !Array.isArray(result.positions) || !Array.isArray(result.trades)) {
+            const message = result?.error || 'Не удалось загрузить облачный криптопортфель.';
+            cloudCryptoStateStatus.error = message;
+            if (notify) Render.toast('Облачный портфель', message, 'error');
+            return { ok: false, error: message };
+          }
+
+          const portfolio = {};
+          for (const row of result.positions) {
+            const ticker = String(row.ticker || '').toUpperCase();
+            const quantity = Number(row.quantity);
+            const avgPrice = Number(row.avg_price);
+            if (!state.coins.some((coin) => coin.ticker === ticker)) continue;
+            if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(avgPrice) || avgPrice < 0) continue;
+            portfolio[ticker] = { qty: quantity, avgPrice };
+          }
+
+          const trades = result.trades.map((row) => {
+            const realized = row.realized_pnl === null || row.realized_pnl === undefined ? null : Number(row.realized_pnl);
+            return {
+              id: String(row.request_id || row.id || ''),
+              side: row.side === 'sell' ? 'sell' : 'buy',
+              ticker: String(row.ticker || '').toUpperCase(),
+              qty: Number(row.quantity || 0),
+              price: Number(row.execution_price || 0),
+              gross: Number(row.gross_amount || 0),
+              fee: Number(row.fee_amount || 0),
+              total: Number(row.net_amount || 0),
+              realizedPnl: Number.isFinite(realized) ? realized : null,
+              t: Date.parse(row.created_at) || Date.now()
+            };
+          }).filter((trade) => trade.ticker && trade.qty > 0 && trade.price > 0);
+
+          state.portfolio = portfolio;
+          state.trades = trades.slice(0, CONFIG.MAX_TRADES_STORED);
+          cloudCryptoStateStatus = {
+            loadedAt: Date.now(),
+            positions: Object.keys(portfolio).length,
+            trades: state.trades.length,
+            error: ''
+          };
+          Render.patchTick();
+          return { ok: true, positions: cloudCryptoStateStatus.positions, trades: cloudCryptoStateStatus.trades };
+        } catch (err) {
+          const message = String(err?.message || err || 'Ошибка загрузки облачного портфеля');
+          cloudCryptoStateStatus.error = message;
+          if (notify) Render.toast('Облачный портфель', message, 'error');
+          return { ok: false, error: message };
+        } finally {
+          cloudCryptoStateLoading = false;
+        }
+      }
+
       async function syncCloudMarketSnapshot(notify = false) {
         const cloud = window.AurumCloud?.snapshot?.();
         if (!cloud?.user) return { ok: false, error: 'Нет облачной сессии.' };
@@ -11853,7 +11922,10 @@
         }
         setTimeout(() => {
           void loadServerEconomy(false).then(async (loaded) => {
-            if (loaded?.ok) await claimServerCashflow(false);
+            if (loaded?.ok) {
+              await claimServerCashflow(false);
+              await loadServerCryptoState(false);
+            }
             startCloudMarketPolling();
             Render.all();
           });
@@ -11867,7 +11939,10 @@
           if (window.AurumCloud?.snapshot?.().user) {
             await loadCloudSave(false);
             const economyLoaded = await loadServerEconomy(false);
-            if (economyLoaded?.ok) await claimServerCashflow(false);
+            if (economyLoaded?.ok) {
+              await claimServerCashflow(false);
+              await loadServerCryptoState(false);
+            }
             startCloudMarketPolling();
             Render.all();
           }
