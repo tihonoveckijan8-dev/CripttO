@@ -11550,6 +11550,24 @@
       let cloudCryptoStateLoading = false;
       let cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, error: '' };
 
+      function prepareCloudSessionState() {
+        if (!cloudLocalStateBackup) cloudLocalStateBackup = JSON.parse(JSON.stringify(state));
+        state.player.balance = 0;
+        state.player.level = 1;
+        state.player.xp = 0;
+        state.portfolio = {};
+        state.trades = [];
+        state.realEstate.owned = {};
+        state.realEstate.residenceId = null;
+        state.property = {};
+        state.upgrades = {};
+        state.companies = {};
+        state.stats.realizedPnl = 0;
+        state.staff = Staff.sanitize({ roster: [], candidates: [], totalHired: 0 }, {}, state.player.level);
+        Staff.syncCounts();
+        cloudCryptoStateStatus = { loadedAt: 0, positions: 0, trades: 0, error: '' };
+      }
+
       async function loadServerCryptoState(notify = false) {
         const cloud = window.AurumCloud?.snapshot?.();
         if (!cloud?.user) return { ok: false, error: 'Нет облачной сессии.' };
@@ -11925,6 +11943,7 @@
           }
           return;
         }
+        prepareCloudSessionState();
         setTimeout(() => {
           void loadServerEconomy(false).then(async (loaded) => {
             if (loaded?.ok) {
@@ -11942,6 +11961,7 @@
         Storage.load();
         window.AurumCloud?.init?.().then(async () => {
           if (window.AurumCloud?.snapshot?.().user) {
+            prepareCloudSessionState();
             await loadCloudSave(false);
             const economyLoaded = await loadServerEconomy(false);
             if (economyLoaded?.ok) {
