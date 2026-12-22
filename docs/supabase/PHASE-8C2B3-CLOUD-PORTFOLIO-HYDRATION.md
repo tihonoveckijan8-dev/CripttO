@@ -42,3 +42,8 @@ Cloud buy/sell remains fail-closed. No database schema or migration was changed 
 4. Define explicit consent-based import of local portfolios; no automatic merge.
 5. Enable buy/sell through `aurum_execute_crypto_trade()` only after the accounting contract is complete.
 6. Test authenticated buy, sell, replay, insufficient funds, oversell, dust close and concurrent duplicate requests, followed by browser E2E.
+
+
+## Follow-up — Phase 8C.2B.4
+
+Lifetime financial aggregates are now returned separately by `aurum_get_crypto_aggregates()`. The RPC reports lifetime trade counts, gross volume, fees and realized PnL, while the browser still displays only the latest 100 trade receipts. Cloud summary realized PnL now uses the server lifetime aggregate rather than summing the visible receipt window. See `PHASE-8C2B4-LIFETIME-CRYPTO-AGGREGATES.md`.
