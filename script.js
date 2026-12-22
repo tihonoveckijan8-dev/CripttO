@@ -8068,6 +8068,10 @@
                   }
                   const cloudSnapshot = window.AurumCloud.snapshot();
                   if (cloudSnapshot.wallet) state.player.balance = cloudSnapshot.wallet.cash;
+                  const paidAmount = Number(payment.receipt?.amount || payment.data?.amount || 0);
+                  state.taxes.totalPaid = Utils.roundMoney((state.taxes.totalPaid || 0) + paidAmount);
+                  state.taxes.history.unshift({id:Utils.uid('tax'),type:'manual',amount:paidAmount,rate:Economy.getTaxRate(),t:Date.now()});
+                  if (state.taxes.history.length > CONFIG.MAX_TAX_HISTORY) state.taxes.history.length = CONFIG.MAX_TAX_HISTORY;
                   const taxState = await window.AurumCloud.getTaxState();
                   if (taxState.ok && taxState.data) {
                     state.taxes.accrued = Utils.roundMoney(Number(taxState.data.accrued_tax || 0) + Number(taxState.data.penalties || 0));
@@ -11367,6 +11371,9 @@
                 state.taxes.autoPay = Boolean(tax.auto_pay);
                 state.taxes.nextCycleSec = Utils.clamp(Math.ceil(Number(tax.remaining_game_seconds || CONFIG.TAX_CYCLE_SECONDS)), 1, CONFIG.TAX_CYCLE_SECONDS);
                 if (Number(tax.auto_paid || 0) > 0) {
+                  state.taxes.totalPaid = Utils.roundMoney((state.taxes.totalPaid || 0) + Number(tax.auto_paid));
+                  state.taxes.history.unshift({id:Utils.uid('tax'),type:'auto',amount:Number(tax.auto_paid),rate:Economy.getTaxRate(),t:Date.now()});
+                  if (state.taxes.history.length > CONFIG.MAX_TAX_HISTORY) state.taxes.history.length = CONFIG.MAX_TAX_HISTORY;
                   void window.AurumCloud.refreshProfile().then((profile) => {
                     if (profile?.ok) {
                       const wallet = window.AurumCloud.snapshot().wallet;
