@@ -8,7 +8,7 @@
   - 21% from $1,500,000
   - 25% from $10,000,000
   - 29% from $60,000,000
-  - 33% from $300,000
+  - 33% from $300,000,000
 - Effective rate is reduced by tax-structuring upgrade (1 percentage point per level), staff tax reduction, completed-education tax reduction, and family tax reduction; clamped to a 5% minimum.
 - Realized crypto tax is accrued only on positive realized PnL from sells. Buy fees are included in position cost basis; sell fees reduce proceeds before realized PnL.
 - Positive profit from real-estate and property sales is taxed as asset income.
