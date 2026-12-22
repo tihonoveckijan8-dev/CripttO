@@ -132,6 +132,42 @@
     return callEconomyRpc('aurum_get_cashflow_preview');
   }
 
+  async function getMarketSnapshot() {
+    if (!state.client || !state.user) return { ok:false,error:'Нет активной облачной сессии.' };
+    const {data,error}=await state.client.rpc('aurum_get_market_snapshot');
+    if (error) return {ok:false,error:normalizeError(error)};
+    return {ok:true,data};
+  }
+
+  async function getCryptoState() {
+    if (!state.client || !state.user) return { ok:false,error:'Нет активной облачной сессии.' };
+    const [positionsResult,tradesResult]=await Promise.all([
+      state.client.from('aurum_crypto_positions')
+        .select('ticker,quantity,avg_price,updated_at')
+        .eq('user_id',state.user.id),
+      state.client.from('aurum_crypto_trades')
+        .select('id,request_id,side,ticker,quantity,execution_price,gross_amount,fee_amount,fee_rate,net_amount,realized_pnl,receipt,created_at')
+        .eq('user_id',state.user.id)
+        .order('created_at',{ascending:false})
+        .limit(100)
+    ]);
+    if (positionsResult.error) return {ok:false,error:normalizeError(positionsResult.error)};
+    if (tradesResult.error) return {ok:false,error:normalizeError(tradesResult.error)};
+    return {ok:true,positions:positionsResult.data || [],trades:tradesResult.data || []};
+  }
+
+  async function executeCryptoTrade(ticker,side,quantity,requestId=newRequestId()) {
+    if (!requestId) return {ok:false,error:'Не удалось создать ID операции.'};
+    const result=await callEconomyRpc('aurum_execute_crypto_trade',{
+      p_ticker:String(ticker || '').toUpperCase(),
+      p_side:side,
+      p_quantity:quantity,
+      p_request_id:requestId
+    });
+    if (!result.ok) return {...result,requestId};
+    return {...result,requestId,receipt:result.data};
+  }
+
   async function claimCashflow() {
     return callEconomyRpc('aurum_claim_cashflow', { p_request_id: newRequestId() });
   }
@@ -286,6 +322,9 @@
     saveSave,
     getEconomyState,
     getCashflowPreview,
+    getMarketSnapshot,
+    getCryptoState,
+    executeCryptoTrade,
     claimCashflow,
     purchaseAsset,
     purchaseBusinessItem,
