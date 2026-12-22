@@ -11318,6 +11318,22 @@
         },
         step() {
           TickLoop.realSec += 1;
+          if (window.AurumCloud?.snapshot?.().user && window.AurumCloud?.advanceTaxClock) {
+            void window.AurumCloud.advanceTaxClock(state.prefs.speed || 1, state.market.paused)
+              .then((result) => {
+                if (!result?.ok || !result.data) return;
+                const tax = result.data;
+                state.taxes.accrued = Utils.roundMoney(Number(tax.accrued_tax || 0) + Number(tax.penalties || 0));
+                state.taxes.penalties = Utils.roundMoney(Number(tax.penalties || 0));
+                state.taxes.overdue = Boolean(tax.overdue);
+                state.taxes.nextCycleSec = Utils.clamp(Math.ceil(Number(tax.remaining_game_seconds || CONFIG.TAX_CYCLE_SECONDS)), 1, CONFIG.TAX_CYCLE_SECONDS);
+                if (Number(tax.periods_completed || 0) > 0) {
+                  Render.nav();
+                  if (ui.activeTab === 'taxes') Render.section();
+                }
+              })
+              .catch(() => {});
+          }
           if (cloudEconomyReady && TickLoop.realSec % 60 === 0) {
             void claimServerCashflow(false);
           }
