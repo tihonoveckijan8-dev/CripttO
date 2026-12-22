@@ -6547,6 +6547,7 @@
           const bracket = Economy.getTaxBracket();
           const due = state.taxes.accrued;
           const canPay = due >= 0.01 && state.player.balance >= due - 1e-9;
+          const cloudTaxActive = Boolean(window.AurumCloud?.snapshot?.().user);
 
           return `
             <div class="section-head">
@@ -6582,10 +6583,10 @@
                   <div class="toggle-row">
                     <div>
                       <div style="font-weight:600;font-size:13px;">Автоматическая оплата</div>
-                      <div class="text-muted" style="font-size:11.5px;">Списывать налог в конце периода при достаточном балансе</div>
+                      <div class="text-muted" style="font-size:11.5px;">${cloudTaxActive ? 'Автооплата для облачного аккаунта будет подключена отдельно.' : 'Списывать налог в конце периода при достаточном балансе'}</div>
                     </div>
                     <label class="switch">
-                      <input type="checkbox" id="tax-autopay-toggle" ${state.taxes.autoPay ? 'checked' : ''}>
+                      <input type="checkbox" id="tax-autopay-toggle" ${state.taxes.autoPay ? 'checked' : ''} ${cloudTaxActive ? 'disabled' : ''}>
                       <span class="switch-slider"></span>
                     </label>
                   </div>
@@ -8058,9 +8059,29 @@
                 });
                 break;
               }
-              case 'pay-tax':
-                if (Taxes.pay(false)) Render.all();
+              case 'pay-tax': {
+                if (window.AurumCloud?.snapshot?.().user) {
+                  const payment = await window.AurumCloud.payTaxes();
+                  if (!payment.ok) {
+                    Render.toast('Не удалось оплатить налог', payment.error || 'Ошибка серверной оплаты.', 'error');
+                    break;
+                  }
+                  const cloudSnapshot = window.AurumCloud.snapshot();
+                  if (cloudSnapshot.wallet) state.player.balance = cloudSnapshot.wallet.cash;
+                  const taxState = await window.AurumCloud.getTaxState();
+                  if (taxState.ok && taxState.data) {
+                    state.taxes.accrued = Utils.roundMoney(Number(taxState.data.accrued_tax || 0) + Number(taxState.data.penalties || 0));
+                    state.taxes.penalties = Utils.roundMoney(Number(taxState.data.penalties || 0));
+                    state.taxes.overdue = Boolean(taxState.data.overdue);
+                    state.taxes.nextCycleSec = Utils.clamp(Math.ceil(Number(taxState.data.remaining_game_seconds || CONFIG.TAX_CYCLE_SECONDS)), 1, CONFIG.TAX_CYCLE_SECONDS);
+                  }
+                  Render.all();
+                  Render.toast('Налог оплачен', `Оплачено ${Utils.fmtMoney(Number(payment.receipt?.amount || payment.data?.amount || 0))}.`, 'success');
+                } else if (Taxes.pay(false)) {
+                  Render.all();
+                }
                 break;
+              }
 
               case 'claim-daily':
                 if (Economy.claimDaily()) {
